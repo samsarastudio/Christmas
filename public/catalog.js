@@ -10,7 +10,7 @@ const games = [
     "Abhinaya Samrat",
     2,
     "Movie charades",
-    "Mime a film without speaking. Guess the title in 60 to 180 seconds.",
+    "Mime a film without speaking. Guess the title in 90 seconds.",
     20,
   ],
   [
@@ -24,7 +24,7 @@ const games = [
     "Mallu Imposter",
     3,
     "Secret words",
-    "Some players have a slightly different word. Give one clue each for three rounds, then vote for the imposters.",
+    "One player has a different word. Give one clue each for three rounds, then vote for the imposter.",
     20,
   ],
   [
@@ -79,8 +79,8 @@ const games = [
   [
     "Kettittundu!",
     2,
-    "Sound quiz",
-    "Turn up the TV volume. Listen to each clip and race to identify the sound on your phone.",
+    "Malayalam songs",
+    "Listen to a 10-second Malayalam movie song clip on the TV. Pick the title on your phone. The fastest correct guess earns a bonus.",
     20,
   ],
 ];

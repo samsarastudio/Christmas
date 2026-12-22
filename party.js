@@ -158,21 +158,55 @@ const decks = {
     "A mermaid in a sari",
   ],
   8: [..."ABCDGHJKLMNPRSTV"],
-  11: [
-    "Doorbell",
-    "Busy phone",
-    "Birdsong",
-    "Police siren",
-    "Clock ticking",
-    "Steam train",
-    "Drum roll",
-    "Camera shutter",
-    "Car horn",
-    "Heart beating",
-    "Whistle",
-    "Rain",
-  ],
 };
+const cloud = require("./songs.json");
+const songs = [
+  "Kilukil Pambaram",
+  "Chandana Kaatte",
+  "Sreeraagamo",
+  "Malare",
+  "Illuminati",
+  "Darshana",
+].map((name, tune) => ({ name, tune }));
+const classics = songs.slice(0, 3),
+  recent = songs.slice(3);
+function songRound(r) {
+  const u = r.u;
+  if (!r.bag.length) {
+    if (r.tracks) r.bag = mix(r.tracks);
+    else if (!r.offline) {
+      const hot = mix(cloud.slice(0, 40)),
+        rest = mix(cloud.slice(40));
+      r.bag = [];
+      while (hot.length || rest.length)
+        r.bag.push(...hot.splice(0, 2), ...rest.splice(0, 3));
+      r.bag.reverse();
+    } else {
+      const a = mix(classics),
+        b = mix(recent);
+      r.bag = a.flatMap((track, i) => [track, b[i]]);
+      if (randomInt(2)) r.bag.reverse();
+    }
+  }
+  const song = r.bag.pop();
+  const pool = r.tracks || (r.offline ? songs : cloud);
+  r.answer = song.name;
+  u.sound = song.id
+    ? { id: song.id }
+    : song.tune != null
+      ? { tune: song.tune }
+      : { local: song.name };
+  r.choices = mix([
+    r.answer,
+    ...mix(pool.filter((x) => x.name !== r.answer))
+      .slice(0, 3)
+      .map((x) => x.name),
+  ]);
+  u.prompt = "Which Malayalam song is this?";
+  delete u.options;
+  u.replay = 0;
+  phase(r, "listen");
+}
 function take(r) {
   if (!r.bag.length) r.bag = mix(decks[r.u.game]);
   return r.bag.pop();
@@ -226,6 +260,9 @@ function start(r) {
     n = players.length;
   check(n >= games[g][1], "Wait for more players.");
   reset(r);
+  r.silentTurns = 0;
+  r.silentPhases = 0;
+  r.played++;
   const u = r.u,
     ids = mix(range(n)),
     priv = r.private;
@@ -259,22 +296,14 @@ function start(r) {
       phase(r, "clue");
       break;
     }
-    case 4:
-    case 11: {
+    case 11:
+      return songRound(r);
+    case 4: {
       const question = take(r);
-      r.answer = g === 4 ? question[1] : question;
-      u.prompt = g === 4 ? question[0] : "What’s that sound?";
-      u.options =
-        g === 4
-          ? mix(question.slice(1))
-          : mix([
-              question,
-              ...mix(decks[11].filter((x) => x !== question)).slice(0, 3),
-            ]);
-      if (g === 11) {
-        u.sound = r.answer;
-        phase(r, "listen");
-      } else phase(r, "quiz", 25);
+      r.answer = question[1];
+      u.prompt = question[0];
+      u.options = mix(question.slice(1));
+      phase(r, "quiz", 25);
       break;
     }
     case 5:
@@ -426,6 +455,8 @@ function resolve(r) {
     }
     case 4:
     case 11: {
+      if (g === 11 && u.sound.id)
+        u.link = cloud.find((x) => x.id === u.sound.id).url;
       const right = ids.filter((i) => u.options[a[i]] === r.answer);
       right.forEach((i, j) => (ps[i].score += j ? 1 : 2));
       return finish(
@@ -472,6 +503,18 @@ function act(r, id, op, v) {
     s = u.phase;
   const target = Number.isInteger(v) && !!ps[v] && !ps[v].out;
   if (host) {
+    if (op === "auto" && s === "lobby") {
+      r.auto = !r.auto;
+      return;
+    }
+    if (op === "hold" && s === "result" && u.end) {
+      u.end = 0;
+      return;
+    }
+    if (op === "replay" && g === 11 && s === "quiz") {
+      u.replay = (u.replay || 0) + 1;
+      return;
+    }
     if (
       s === "lobby" &&
       ["addBot", "fillBots", "clearBots", "logout"].includes(op)
@@ -502,7 +545,17 @@ function act(r, id, op, v) {
       r.tokens.splice(v, 1);
       return reset(r);
     }
-    if (op === "start" && ["lobby", "result"].includes(s)) return start(r);
+    if (op === "start" && ["lobby", "result"].includes(s)) {
+      if (s === "lobby" || r.played >= 5) {
+        check(n >= games[g][1], "Wait for more players.");
+        r.played = 0;
+        return phase(r, "rules");
+      }
+      return start(r);
+    }
+    if (op === "begin" && s === "rules") {
+      return start(r);
+    }
     if (op === "reset" && s === "lobby") {
       ps.forEach((p) => (p.score = 0));
       r.round = u.round = 0;
@@ -512,7 +565,51 @@ function act(r, id, op, v) {
       rooms.delete(r.code);
       return;
     }
+    if (op === "unavailable" && g === 11 && s === "loading" && u.sound.id) {
+      r.failures = (r.failures || 0) + 1;
+      if (r.failures >= 2) {
+        r.offline = true;
+        r.bag = [];
+      }
+      songRound(r);
+      phase(r, "loading", 45);
+      return;
+    }
+    if (op === "playlist" && g === 11 && s === "lobby") {
+      const offline = v === "offline";
+      if (offline) v = [];
+      check(
+        Array.isArray(v) &&
+          v.length <= 100 &&
+          (!v.length || v.length >= 4) &&
+          v.every(
+            (name) =>
+              typeof name === "string" && name.trim() && name.length <= 100,
+          ) &&
+          new Set(v.map((x) => x.trim().toLowerCase())).size === v.length,
+        "Choose 4–100 songs with different titles.",
+      );
+      r.offline = offline;
+      r.failures = 0;
+      r.tracks = v.length ? v.map((name) => ({ name: name.trim() })) : null;
+      r.bag = [];
+      return;
+    }
+    if (
+      op === "skipSong" &&
+      g === 11 &&
+      ["listen", "loading", "quiz"].includes(s)
+    ) {
+      songRound(r);
+      return;
+    }
     if (op === "listen" && s === "listen") {
+      phase(r, "loading", 45);
+      return;
+    }
+    if (op === "playing" && s === "loading") {
+      r.failures = 0;
+      u.options = r.choices;
       phase(r, "quiz", 25);
       return;
     }
@@ -611,6 +708,7 @@ function act(r, id, op, v) {
     return;
   }
   if (g === 7 && id === u.turn) {
+    r.silentTurns = 0;
     const hand = p.hand;
     if (op === "draw") {
       if (!r.pile.length) r.pile = deck();
@@ -672,6 +770,99 @@ function act(r, id, op, v) {
   ).length;
   if (u.done.length === needed) resolve(r);
 }
+// All displays and phones share a single server deadline per turn.
+function armClock(r) {
+  const u = r.u;
+  if (r.clockStage === u.stage) return;
+  r.clockStage = u.stage;
+  const durations = {
+    clue: Math.max(25, u.players.length * 7),
+    vote: 25,
+    draw: 60,
+    guess: 30,
+    night: 35,
+    day: 65,
+    review: 35,
+    listen: 8,
+    result: !u.blocked && r.played < 5 ? (u.game === 6 ? 30 : 12) : 0,
+  };
+  const seconds =
+    u.phase === "play"
+      ? { 0: 45, 2: u.singer == null ? 25 : 40, 7: 20, 9: 4 }[u.game]
+      : durations[u.phase];
+  if (seconds != null)
+    u.end = r.auto && seconds ? Date.now() + seconds * 1000 : 0;
+}
+function advance(r) {
+  const u = r.u;
+  switch (u.phase) {
+    case "result":
+      return start(r);
+    case "review":
+      return act(r, -1, "score");
+    case "loading":
+      finish(
+        r,
+        "Clip unavailable. Retry on the TV or choose local songs in the lobby.",
+      );
+      u.blocked = true;
+      return;
+    case "listen":
+      return act(r, -1, "listen");
+    case "play":
+      if (u.game === 0)
+        return finish(
+          r,
+          "Time’s up! " + u.players[r.thief].name + " escaped as the Kallan.",
+          [r.thief],
+          2,
+        );
+      if (u.game === 2) {
+        if (u.singer != null) return act(r, -1, "no");
+        return finish(r, "No one buzzed in.");
+      }
+      if (u.game === 9) return act(r, -1, "call");
+      if (u.game === 7) {
+        if (++r.silentTurns >= u.players.length)
+          return finish(r, "Everyone missed a turn. Round ended.");
+        const missed = r.silentTurns;
+        act(r, u.turn, "draw");
+        r.silentTurns = missed;
+        return;
+      }
+      break;
+    case "night":
+    case "day":
+      if (!u.done.length && ++r.silentPhases >= 2)
+        return finish(r, "No moves for a full day and night.");
+      break;
+  }
+  return act(r, -1, "next");
+}
+const hostActions = new Set([
+  "game",
+  "start",
+  "begin",
+  "lobby",
+  "next",
+  "score",
+  "toggle",
+  "yes",
+  "no",
+  "call",
+  "listen",
+  "replay",
+  "skipSong",
+  "remove",
+  "reset",
+  "close",
+  "auto",
+  "hold",
+  "addBot",
+  "clearBots",
+  "fillBots",
+  "logout",
+]);
 function origin(req) {
   if (process.env.SHARE_ORIGIN) return new URL(process.env.SHARE_ORIGIN).origin;
   const url = new URL("http://" + req.headers.host);
@@ -707,6 +898,8 @@ async function party(req, b, authorizeHost) {
       host: token(),
       tokens: [],
       version: 1,
+      auto: true,
+      played: 0,
       round: 0,
       bag: [],
       u: { game: value, players: [], stage: 0 },
@@ -741,7 +934,7 @@ async function party(req, b, authorizeHost) {
   }
   const host = r.host === key,
     id = host ? -1 : r.tokens.indexOf(key);
-  if(host) authorizeHost?.();
+  if (host) authorizeHost?.();
   check(host || id >= 0, "You have left this room.");
   r.last = Date.now();
   if (op === "qr") {
@@ -749,34 +942,66 @@ async function party(req, b, authorizeHost) {
     const url = origin(req) + "/room.html?join=" + code;
     return { url, qr: await QR.toDataURL(url, { width: 400, margin: 4 }) };
   }
-  if (r.u.end && Date.now() >= r.u.end) {
-    if (r.u.phase === "defend") act(r, -1, "next");
-    else resolve(r);
+  const expired = r.u.end && Date.now() >= r.u.end;
+  if (expired && op !== "lobby") {
+    advance(r);
     r.version++;
+    armClock(r);
   }
-  if (op === "login") {
-    check(host && r.u.phase === "lobby", "Only the TV host can sign in.");
+  const remote = r.controller === key;
+  if (
+    !host &&
+    (op === "control" || (remote && (hostActions.has(op) || op === "login")))
+  ) {
+    check(typeof authorizeHost === "function", "Host login required.");
+    authorizeHost();
+  }
+  if (op === "control") {
+    check(!host && r.u.phase === "lobby");
+    r.controller = key;
+    r.version++;
+  } else if (op === "release") {
+    check(host || remote);
+    r.controller = null;
+    r.version++;
+  } else if (op === "login") {
+    check(
+      (host || remote) && r.u.phase === "lobby",
+      "Only a host can sign in.",
+    );
     bots.login(req.socket?.remoteAddress, value);
     r.admin = true;
     r.version++;
-  } else if (op !== "poll") {
-    check(stage === r.u.stage, "Turn changed. Try again.");
-    act(r, id, op, value);
+  } else if (op !== "poll" && (!expired || op === "lobby")) {
+    check(op === "lobby" || stage === r.u.stage, "Turn changed. Try again.");
+    if (remote && op === "remove")
+      check(id !== value, "Release controls before leaving.");
+    act(r, remote && hostActions.has(op) ? -1 : id, op, value);
+    if (op === "answer") r.silentPhases = 0;
+    if (r.controller && !r.tokens.includes(r.controller)) r.controller = null;
     r.version++;
   }
   if (r.admin) bots.tick(r, act);
+  armClock(r);
   if (op === "poll" && version === r.version) return { same: true };
   const { sound, done, ...u } = r.u;
   return {
     ...u,
     id,
-    admin: host ? !!r.admin : undefined,
+    admin: host || r.controller === key ? !!r.admin : undefined,
+    controlling: host || r.controller === key,
+    controller: r.tokens.indexOf(r.controller),
+    auto: r.auto,
+    played: r.played,
     version: r.version,
     now: Date.now(),
     count: u.phase === "night" ? undefined : done.length,
     sent: done.includes(id),
     me: r.private[id],
     sound: host ? sound : undefined,
+    offline: !!r.offline,
+    cloudCount: cloud.length,
+    localCount: r.tracks?.length || 0,
   };
 }
 setInterval(() => {

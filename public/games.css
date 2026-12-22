@@ -149,3 +149,170 @@ dialog h2 {
     display: none;
   }
 }
+/* Game night scenery and console */
+body {
+  background: #063c36;
+  min-height: 100svh;
+  isolation: isolate;
+  padding-bottom: 1px;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(#041f2370, transparent 24%, #00242027),
+    url(backwater.png) center/cover;
+}
+header,
+body:has(.hosting) header {
+  height: 64px;
+  padding-inline: 4vw;
+  border: 0;
+  background: linear-gradient(#061e1fcb, transparent);
+  color: #fff5d9;
+}
+header a {
+  text-shadow: 0 2px 7px #001613;
+}
+header .games-link {
+  color: #fff4cf;
+}
+.brand svg {
+  fill: #d34432;
+}
+.library {
+  margin: 22px auto 60px;
+}
+.library h1,
+.library > p,
+.toolbar h2 {
+  color: #fff5d9;
+  text-shadow: 0 3px 12px #03241f;
+}
+.library h1 {
+  font-size: clamp(44px, 5.4vw, 82px);
+}
+.library h1 em {
+  color: #ffc869;
+}
+.library > p {
+  max-width: 580px;
+  margin: 12px auto 20px;
+  font-size: 18px;
+}
+.toolbar {
+  background: #063a33ed;
+  border: 1px solid #ffdb9966;
+  padding: 12px 18px;
+  margin: 0 auto 20px;
+  border-radius: 22px;
+  box-shadow: 0 5px 16px #062e2855;
+}
+.toolbar h2 {
+  order: -1;
+}
+.toolbar label {
+  background: #fff9e9;
+}
+.toolbar .games-link {
+  color: #fff3cd;
+  padding-inline: 12px;
+}
+#random {
+  background: #ffce72;
+  color: #352405;
+}
+#random:hover {
+  color: white;
+}
+#cards button {
+  background: linear-gradient(120deg, #fffcef, #ffefd2);
+  border: 2px solid #ffdc9b;
+  box-shadow:
+    0 4px #bd8845,
+    0 10px 23px #021f1d77;
+}
+#cards button:hover {
+  border-color: #ffc45a;
+  background: #fffef6;
+}
+#cards .art {
+  border-radius: 12px;
+  box-shadow: 0 2px 5px #4828153d;
+}
+:focus-visible {
+  outline: 4px solid #f39f35;
+  outline-offset: 3px;
+}
+.ornament {
+  display: inline-block;
+  vertical-align: middle;
+  width: 54px;
+  aspect-ratio: 1;
+  flex: none;
+  background: url(ornaments.png) 0 0/300% 200%;
+  border-radius: 50%;
+  filter: drop-shadow(0 3px 4px #54271030);
+}
+.ornament.trophy {
+  background-position: 50% 0;
+  width: 88px;
+}
+.ornament.alarm {
+  background-position: 100% 0;
+  width: 36px;
+}
+.ornament.mobile {
+  background-position: 50% 100%;
+}
+.ornament.bells {
+  background-position: 100% 100%;
+}
+.ornament.television {
+  background-position: 0 100%;
+}
+#host .ornament {
+  width: 40px;
+}
+#host {
+  padding: 9px;
+}
+@media (max-width: 740px) {
+  body::before {
+    background:
+      linear-gradient(#02292345, #00373140),
+      url(backwater.png) 17% top/auto 100%;
+  }
+  .library > p {
+    background: #013129c9;
+    padding: 9px 14px;
+    border-radius: 16px;
+    font-size: 16px;
+  }
+  .toolbar {
+    padding: 13px 10px;
+    gap: 10px 4px;
+  }
+  .toolbar h2 {
+    width: auto;
+  }
+  .toolbar .games-link {
+    order: -1;
+  }
+  .toolbar label,
+  #random {
+    width: 49%;
+    justify-content: center;
+    padding: 0 7px;
+  }
+  .toolbar select {
+    min-width: 0;
+  }
+  .library h1 {
+    text-shadow:
+      0 3px 7px #001d19,
+      0 1px 16px #001d19;
+  }
+}

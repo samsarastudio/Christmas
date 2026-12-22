@@ -25,6 +25,10 @@ async function create(game, n) {
   await move();
   await assert.rejects(move(0, "start"));
   await move(-1, "start");
+  assert.equal(s.phase, "rules");
+  assert.equal(s.end, 0);
+  await assert.rejects(move(0, "begin"));
+  await move(-1, "begin");
   assert(!s.me);
   return {
     move,
@@ -72,6 +76,7 @@ games.forEach(([title, min], g) =>
         if (g === 11) {
           assert(!phones[0].sound);
           await move(-1, "listen");
+          await move(-1, "playing");
         }
         for (let i = 0; i < n; i++) await move(i, "answer", i % 4);
         break;

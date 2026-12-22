@@ -240,7 +240,10 @@ const party = require("./party");
 const server = http.createServer(async (req, res) => {
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
+    (req.url.split("?")[0] === "/room.html"
+      ? "script-src 'self' https://w.soundcloud.com; frame-src https://w.soundcloud.com; media-src 'self' blob:; "
+      : "") +
+      "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
   );
   if (["/api", "/party", "/host"].includes(req.url) && req.method === "POST") {
     res.setHeader("Content-Type", "application/json");
@@ -280,9 +283,14 @@ const server = http.createServer(async (req, res) => {
     css: "text/css",
     js: "text/javascript",
     png: "image/png",
+    mp3: "audio/mpeg",
     woff2: "font/woff2",
   }[file.split(".").pop()];
-  if (!type || !/^[-\w.]+$/.test(file) || !fs.existsSync("public/" + file)) {
+  if (
+    !type ||
+    (!/^[-\w.]+$/.test(file) && !/^tunes\/[0-5]\.mp3$/.test(file)) ||
+    !fs.existsSync("public/" + file)
+  ) {
     res.writeHead(404);
     res.end();
     return;

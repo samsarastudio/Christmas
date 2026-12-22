@@ -94,3 +94,7 @@ function playSound(name) {
       break;
   }
 }
+function enableAudio() {
+  audio ||= new AudioContext();
+  audio.resume().then(() => document.getElementById("soundGate")?.remove());
+}

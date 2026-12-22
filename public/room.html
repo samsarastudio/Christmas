@@ -8,7 +8,8 @@
     <link rel="stylesheet" href="/games.css" />
     <link rel="stylesheet" href="/room.css" />
     <script defer src="/catalog.js"></script>
-    <script defer src="/sounds.js"></script>
+    <script defer src="/rules.js"></script>
+    <script defer src="/music.js"></script>
     <script defer src="/host.js"></script>
     <script defer src="/room.js"></script>
   </head>
@@ -17,6 +18,13 @@
       <a href="/games.html" class="brand">MerryPost</a
       ><a class="games-link" href="/games.html">All games</a>
     </header>
+    <div id="deck" hidden>
+      <div class="musicIcon" aria-hidden="true">♫</div>
+      <div class="nowPlaying">
+        <span id="trackStatus" role="status"></span><button>Play</button
+        ><button data-retry>Retry</button>
+      </div>
+    </div>
     <div role="main" id="room">Opening room…</div>
     <dialog id="admin" aria-labelledby="adminTitle">
       <form id="login">

@@ -15,7 +15,7 @@ test("TV QR, two phones, sound quiz, reload and room reuse", async (t) => {
   const errors = [];
   const watch = (p) => {
     p.on("pageerror", (e) => errors.push(e.message));
-    p.setDefaultTimeout(5500);
+    p.setDefaultTimeout(15000);
   };
   watch(tv);
   await tv.goto(url + "/games.html");
@@ -61,7 +61,7 @@ test("TV QR, two phones, sound quiz, reload and room reuse", async (t) => {
       await phone.fill("[name=nickname]", name);
       await phone.click("#join button");
       await phone.waitForSelector(".personRow");
-      await phone.reload();
+      await phone.reload({ waitUntil: "domcontentloaded" });
       await phone.waitForSelector(".personRow");
       assert(
         await phone.evaluate(() => document.body.scrollWidth <= innerWidth),
@@ -69,16 +69,113 @@ test("TV QR, two phones, sound quiz, reload and room reuse", async (t) => {
       return phone;
     }),
   );
+  tv.on("dialog", (d) => d.accept());
+  if (process.env.TEST_SOUNDCLOUD) {
+    await tv.waitForSelector("text=100 SoundCloud songs");
+    await tv.click("[data-op=start]");
+    await tv.click("[data-op=begin]");
+    await tv.click("[data-op=listen]");
+    await tv.waitForSelector("text=SoundCloud · Now playing", {
+      timeout: 26000,
+    });
+    await tv.waitForSelector("text=Clip complete", { timeout: 12500 });
+    await Promise.all(
+      phones.map((p) => p.click(".options button:first-child")),
+    );
+    await tv.waitForSelector("a[href^='https://soundcloud.com/']");
+    await tv.click("[data-op=lobby]");
+  }
+  await tv.click("[data-op=offline]");
+  await tv.waitForSelector("text=6 offline instrumental clips");
   await tv.click("[data-op=start]");
+  await phones[0].waitForSelector(".ruleSteps");
+  await tv.click("[data-op=begin]");
   await tv.click("[data-op=listen]");
+  await tv.waitForSelector("text=Now playing");
   await Promise.all(phones.map((p) => p.click(".options button:first-child")));
   await tv.waitForSelector("text=Next round");
-  tv.on("dialog", (d) => d.accept());
+  await tv.click("[data-op=lobby]");
+  await tv.waitForSelector("#songFiles", { state: "attached" });
+  // Self-contained test tones exercise real HTML audio playback, without network streaming.
+  const pcm = Buffer.alloc(44 + 8000 * 12, 128);
+  pcm.write("RIFF");
+  pcm.writeUInt32LE(pcm.length - 8, 4);
+  pcm.write("WAVEfmt ", 8);
+  pcm.writeUInt32LE(16, 16);
+  pcm.writeUInt16LE(1, 20);
+  pcm.writeUInt16LE(1, 22);
+  pcm.writeUInt32LE(8000, 24);
+  pcm.writeUInt32LE(8000, 28);
+  pcm.writeUInt16LE(1, 32);
+  pcm.writeUInt16LE(8, 34);
+  pcm.write("data", 36);
+  pcm.writeUInt32LE(pcm.length - 44, 40);
+  for (let k = 44; k < pcm.length; k++)
+    pcm[k] = 128 + Math.round(Math.sin(k * 0.3) * 32);
+  await tv.setInputFiles(
+    "#songFiles",
+    ["One", "Two", "Three", "Four"].map((n) => ({
+      name: n + ".wav",
+      mimeType: "audio/wav",
+      buffer: pcm,
+    })),
+  );
+  await tv.waitForSelector("text=4 local songs");
+  await tv.click("[data-op=start]");
+  await tv.click("[data-op=begin]");
+  await tv.click("[data-op=listen]");
+  await tv.waitForSelector("text=Now playing");
+  for (const p of phones) {
+    await p.waitForSelector(".options button");
+    assert.equal(await p.locator(".options button").count(), 4);
+  }
+  await tv.waitForSelector("text=Clip complete", { timeout: 12500 });
+  await tv.click("[data-op=replay]");
+  await tv.waitForSelector("text=Now playing");
+  await Promise.all(phones.map((p) => p.click(".options button:first-child")));
+  await tv.waitForSelector("text=Next round");
+
   await tv.click("[data-op=lobby]");
   await tv.selectOption("#switch", "9");
   await tv.waitForSelector('h1:text("BINGO!")');
   await tv.click("[data-op=start]");
-  await tv.click("[data-op=call]");
-  for (const p of phones) await p.waitForSelector(".board .mark");
+  await tv.click("[data-op=begin]");
+  for (const p of phones)
+    await p.waitForSelector(".board .mark", { timeout: 8500 });
+  await tv.locator(".panel p").filter({hasText:/[0-9]/}).first().waitFor();
+  await tv.click("[data-op=lobby]");
+  const [controller, guest] = phones;
+  await tv.waitForSelector("#switch");
+  await controller.click("[data-op=control]");
+  await controller.fill("#hostLogin input", process.env.HOST_PASSWORD);
+  await controller.click("#hostLogin .primary");
+  await controller.waitForSelector("[data-op=start]");
+  assert.equal(await guest.locator("[data-op=start]").count(), 0);
+  await controller.selectOption("#switch", "2");
+  await controller.waitForSelector('h1:text("Paattupetti")');
+  await controller.click("[data-op=start]");
+  await guest.waitForSelector(".ruleSteps");
+  await controller.click("[data-op=begin]");
+  await guest.click("[data-op=buzz]");
+  await controller.click("[data-op=yes]");
+  await tv.waitForSelector("text=hit the right note");
+  await controller.click("[data-op=hold]");
+  await tv.waitForSelector("#timer", { state: "detached" });
+  controller.on("dialog", (d) => d.accept());
+  await controller.click("[data-op=lobby]");
+  await controller.waitForSelector("[data-op=release]");
+  if (process.env.CAPTURE) {
+    await controller.screenshot({
+      path: process.env.CAPTURE + "-phone.png",
+      fullPage: true,
+    });
+    await tv.waitForSelector("[data-op=release]");
+    await tv.screenshot({
+      path: process.env.CAPTURE + "-tv.png",
+      fullPage: true,
+    });
+  }
+  await controller.click("[data-op=release]");
+  await controller.waitForSelector("[data-op=control]");
   assert.deepEqual(errors, []);
 });

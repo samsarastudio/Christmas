@@ -54,7 +54,9 @@ function save(result) {
 function joinForm() {
   tv = false;
   root.innerHTML =
-    '<div class="panel"><h1>Join game night</h1><form id="join"><input aria-label="Room code" name="code" placeholder="6-digit room code" inputmode="numeric" pattern="[0-9]{6}" required maxlength="6"><input aria-label="Your name" name="nickname" placeholder="Your name" maxlength="22" required><button class="go">Join room</button></form></div>';
+    '<div class="panel joinBox">' +
+    ornament("mobile") +
+    '<h1>Join game night</h1><form id="join"><input aria-label="Room code" name="code" placeholder="6-digit room code" inputmode="numeric" pattern="[0-9]{6}" required maxlength="6"><input aria-label="Your name" name="nickname" placeholder="Your name" maxlength="22" required><button class="go">Join room</button></form></div>';
   $("#join").elements.code.value = code || "";
 }
 function errorPage(message) {
@@ -66,7 +68,7 @@ function errorPage(message) {
 }
 async function init() {
   try {
-    if((tv || args.has("host")) && !await hostLogin()){
+    if ((tv || args.has("host")) && !(await hostLogin())) {
       location.replace("/games.html");
       return;
     }
@@ -92,7 +94,7 @@ async function send(op, value) {
     if (op !== "poll" && busy === "poll") {
       const stage = state?.stage;
       setTimeout(() => {
-        if (state?.stage === stage) send(op, value);
+        if (state?.stage === stage || op === "lobby") send(op, value);
       }, 60);
     }
     return;
@@ -117,8 +119,12 @@ async function send(op, value) {
       !changed &&
       next.phase !== "lobby" &&
       next.phase !== "review" &&
-      next.sent === state?.sent;
+      next.sent === state?.sent &&
+      next.controller === state.controller &&
+      next.end === state.end &&
+      next.replay === state.replay;
     state = next;
+    musicDeck.update(next);
     offset = next.now - Date.now();
     if (updateOnly) {
       if ($("#progress")) $("#progress").textContent = progress();
@@ -185,7 +191,9 @@ function roster(lobby = false) {
         (p.gain ? "+" + p.gain + " · " : "") +
         p.score +
         " pts " +
-        (tv && lobby ? btn("Remove", "remove", p.i) : "") +
+        (state.controlling && lobby && state.id !== p.i
+          ? btn("Remove", "remove", p.i)
+          : "") +
         "</div>",
     )
     .join("");
@@ -215,10 +223,59 @@ function adminControls() {
     "</div>"
   );
 }
+const ornament = (kind) =>
+  '<span aria-hidden="true" class="ornament ' + kind + '"></span>';
+function pairing() {
+  const s = state;
+  if (!tv && !s.controlling)
+    return (
+      '<div class="pair">' + btn("Host from this phone", "control") + "</div>"
+    );
+  if (s.controller >= 0)
+    return (
+      '<div class="pair">' +
+      ornament("mobile") +
+      "<b>" +
+      name(s.controller) +
+      " controls the TV</b>" +
+      btn("Disconnect", "release") +
+      "</div>"
+    );
+  return (
+    '<div class="pair">' +
+    ornament("mobile") +
+    "<span>Join on your phone, then tap <b>Host from this phone</b>.</span></div>"
+  );
+}
+function musicSettings() {
+  const source = state.localCount
+    ? state.localCount + " local songs"
+    : state.offline
+      ? "6 offline instrumental clips"
+      : state.cloudCount + " SoundCloud songs · Malayalam film mix";
+  return (
+    '<div class="musicSettings"><b>♫ ' +
+    source +
+    "</b>" +
+    (tv
+      ? "<p>" +
+        (state.localCount
+          ? "Keep this tab open. Reselect files after a refresh."
+          : "Some tracks are remixes or covers. You can also choose 4–100 files named after the songs. Files stay on this TV.") +
+        '</p><label class="filePick">Choose local songs<input id="songFiles" type="file" accept="audio/*" multiple></label>' +
+        (!state.offline ? btn("Use offline tunes", "offline") : "") +
+        (state.localCount || state.offline
+          ? btn("Use SoundCloud", "builtIn")
+          : "")
+      : "") +
+    "</div>"
+  );
+}
 function lobby() {
   const { players, game } = state,
     [title, min, type, rules, max] = games[game];
   const ready = players.length >= min;
+  const paired = tv && state.controller >= 0;
   const list =
     '<div class="panel"><h2>' +
     players.length +
@@ -227,8 +284,23 @@ function lobby() {
     roster(true) +
     "</div>" +
     hint(ready ? "Ready to play" : min - players.length + " more needed") +
-    (tv
-      ? btn("Start game", "start", "", "go", !ready) +
+    pairing() +
+    (state.controlling
+      ? (paired
+          ? '<details id="tvControls"><summary>TV controls</summary>'
+          : "") +
+        btn("View rules", "start", "", "go", !ready) +
+        btn(
+          state.auto ? "Auto play · On" : "Auto play · Off",
+          "auto",
+          "",
+          state.auto ? "enabled" : "",
+        ) +
+        hint(
+          state.auto
+            ? "Timed turns · 5 rounds · automatic scoring"
+            : "Host advances rounds. Timed quizzes still count down.",
+        ) +
         adminControls() +
         '<p><select aria-label="Choose game" id="switch">' +
         games
@@ -247,10 +319,12 @@ function lobby() {
         "</select></p>" +
         hint("Changing games resets the scores.") +
         btn("Reset scores", "reset") +
-        btn("Close room", "close")
-      : hint("Waiting for the TV host to start.")) +
+        btn("Close room", "close") +
+        (paired ? "</details>" : "")
+      : hint("Waiting for the host to start.")) +
+    (game === 11 ? musicSettings() : "") +
     "</div>";
-  if (!tv) return hint(rules) + list;
+  if (!tv) return list + hint(rules);
   return (
     '<div class="split"><div class="panel"><h2>Scan to join</h2><img alt="Scan to join this game" src="' +
     invite.qr +
@@ -322,9 +396,16 @@ function pad(canvas) {
 function result() {
   const s = state;
   return (
-    '<div class="panel"><h2>' +
+    '<div class="panel results">' +
+    ornament("trophy") +
+    "<h2>" +
     esc(s.message) +
     "</h2>" +
+    (s.link
+      ? '<a target="_blank" rel="noopener" href="' +
+        esc(s.link) +
+        '">Listen on SoundCloud ↗</a>'
+      : "") +
     (s.winners.length
       ? "<h3>" + s.winners.map(name).join(", ") + "</h3>"
       : "") +
@@ -339,7 +420,12 @@ function result() {
           "</div>",
       )
       .join("") +
-    (tv ? go("Next round", "start") + btn("Back to lobby", "lobby") : "") +
+    (s.auto && s.played >= 5 ? hint("Five rounds complete") : "") +
+    (s.controlling
+      ? go(s.played >= 5 && s.auto ? "Play again" : "Next round", "start") +
+        (s.end ? btn("Stay on results", "hold") : "") +
+        btn("Back to lobby", "lobby")
+      : "") +
     roster() +
     "</div>"
   );
@@ -372,7 +458,7 @@ function play() {
   const s = state,
     { me, id, game: g, phase: f, sent } = s;
   const wait = hint("Locked in. Watch the TV.");
-  const next = tv ? btn("Finish now", "next") : "";
+  const next = s.controlling ? btn("Finish now", "next") : "";
   const meter = '<p id="progress">' + progress() + "</p>";
   const answer = (body) => (sent ? wait : body);
   switch (g) {
@@ -418,7 +504,7 @@ function play() {
             (s.players[s.singer].bot
               ? " · Simulated song</h2>"
               : " sings!</h2>") +
-            (tv ? go("Good song", "yes") + btn("Miss", "no") : ""))
+            (s.controlling ? go("Good song", "yes") + btn("Miss", "no") : ""))
       );
     case 3:
       return (
@@ -428,21 +514,33 @@ function play() {
             s.pass +
             " of 3</h2>" +
             hint("Go around the room. Give a hint without saying your word.") +
-            (tv ? go(s.pass === 3 ? "Open voting" : "Next clue", "next") : "")
+            (s.controlling
+              ? go(s.pass === 3 ? "Open voting" : "Next clue", "next")
+              : "")
           : "<h2>Who has a different word?</h2>" +
             (tv ? meter + next : answer(people("answer"))))
       );
-    case 4:
     case 11:
+      if (f === "loading")
+        return (
+          "<h2>Listen to the TV</h2>" +
+          hint("Your choices will appear when playback starts.") +
+          (s.offline ? hint("Playing the offline instrumental mix") : "") +
+          (s.controlling ? btn("Skip song", "skipSong") : "")
+        );
+    // Both quizzes use the same private answer controls.
+    case 4:
       return (
         "<h2>" +
         esc(s.prompt) +
         "</h2>" +
         (f === "listen"
-          ? tv
-            ? go("Play sound & start", "listen")
+          ? s.controlling
+            ? go("Play song & start", "listen")
             : hint("Listen to the TV.")
-          : (g === 11 && tv ? btn("Replay sound", "replay") : "") +
+          : (g === 11 && s.controlling
+              ? btn("Replay clip", "replay") + btn("Skip song", "skipSong")
+              : "") +
             (tv
               ? options(s.options) + meter + next
               : answer(options(s.options, "answer"))))
@@ -521,13 +619,13 @@ function play() {
                       "toggle",
                       4 * i + j,
                       s.valid[i][j] ? "" : "invalid",
-                      !tv || !x,
+                      !s.controlling || !x,
                     ),
                   )
                   .join(""),
             )
             .join("") +
-          (tv ? go("Score answers", "score") : "")
+          (s.controlling ? go("Score answers", "score") : "")
         );
       return (
         hero(s.prompt) +
@@ -604,21 +702,38 @@ function play() {
     }
   }
 }
+function remoteActions(s) {
+  if (!s.controlling || tv) return "";
+  if (s.game === 9) return btn("Call number", "call");
+  if (
+    ["vote", "quiz", "draw", "guess", "night", "day", "words"].includes(s.phase)
+  )
+    return btn("Finish now", "next");
+  return "";
+}
 function render() {
   const s = state,
     g = s.game;
+  const expanded = $("#tvControls")?.open;
   drawings = [];
   root.classList.toggle("phone", !tv);
   root.classList.toggle("hosting", tv && s.phase === "lobby");
   const lobbyOpen = s.phase === "lobby";
   const body = lobbyOpen
     ? lobby()
-    : s.phase === "result"
-      ? result()
-      : '<div class="panel">' +
-        play() +
-        "</div>" +
-        (tv ? btn("End round", "lobby") : "");
+    : s.phase === "rules"
+      ? rulesPage(s)
+      : s.phase === "result"
+        ? result()
+        : '<div class="panel">' +
+          play() +
+          "</div>" +
+          (s.controlling
+            ? '<div class="controls">' +
+              remoteActions(s) +
+              btn("End round", "lobby") +
+              "</div>"
+            : "");
   root.innerHTML =
     '<div class="art"></div><h1>' +
     esc(games[g][0]) +
@@ -626,30 +741,64 @@ function render() {
     (tv
       ? "Room " + esc(code)
       : name(s.id) + " · " + s.players[s.id].score + " pts") +
-    (lobbyOpen ? "" : " · Round " + s.round) +
+    (lobbyOpen || s.phase === "rules" ? "" : " · Round " + s.round) +
     "</div>" +
-    (s.end ? '<div id="timer"></div>' : "") +
+    (s.end
+      ? '<div class="clock">' +
+        ornament("alarm") +
+        '<span id="timer"></span></div>'
+      : "") +
     body;
   $(".art").style.backgroundPosition =
     (g % 3) * 50 + "% " + (Math.floor(g / 3) * 100) / 3 + "%";
   root
     .querySelectorAll("[data-image]")
     .forEach((c) => paint(c, drawings[c.dataset.image]));
+
+  if (expanded && $("#tvControls")) $("#tvControls").open = true;
   if ($("#pad")) pad($("#pad"));
   tick();
 }
 function tick() {
-  if ($("#timer"))
-    $("#timer").textContent =
-      Math.max(0, Math.ceil((state.end - Date.now() - offset) / 1000)) + "s";
+  const timer = $("#timer");
+  if (!timer) return;
+  const sec = Math.max(0, Math.ceil((state.end - Date.now() - offset) / 1000));
+  const label =
+    state.phase === "result"
+      ? "Next round"
+      : state.phase === "listen"
+        ? "Song starts"
+        : state.phase === "loading"
+          ? "Playback timeout"
+          : state.phase === "review"
+            ? "Scoring"
+            : state.game === 9
+              ? "Next number"
+              : state.game === 7
+                ? "Draw & pass"
+                : state.phase === "clue"
+                  ? "Next step"
+                  : "Time left";
+  timer.textContent = label + " · " + sec + "s";
+  timer.parentElement.classList.toggle("urgent", sec <= 5);
 }
 root.onchange = (e) => {
+  if (e.target.id === "songFiles" && e.target.files.length)
+    musicDeck.select(e.target.files);
   if (e.target.id === "switch") send("game", Number(e.target.value));
 };
-root.onclick = (e) => {
+root.onclick = async (e) => {
   const b = e.target.closest("[data-op]");
   if (!b || (busy && busy !== "poll")) return;
   let { op, v } = b.dataset;
+  if (op === "control") {
+    try {
+      if (await hostLogin()) send("control");
+    } catch (e) {
+      notice(e.message);
+    }
+    return;
+  }
   if (op === "admin") {
     $("#loginError").textContent = "";
     $("#admin").showModal();
@@ -672,10 +821,8 @@ root.onclick = (e) => {
   }
   if (op === "sketch") return send("answer", strokes);
   if (op === "play" && $("#onnu")?.checked) op = "onnu";
-  if (op === "listen" || op === "replay") {
-    playSound(state.sound);
-    if (op === "replay") return;
-  }
+  if (op === "offline") return send("playlist", "offline");
+  if (op === "builtIn") return send("playlist", []);
   send(op, Number(v));
 };
 $("#login").onsubmit = (e) => {

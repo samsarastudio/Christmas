@@ -149,7 +149,7 @@ function schedule(r) {
   r.botStage = u.stage;
   r.queue = [];
   if (
-    ["lobby", "result", "review", "listen", "defend", "clue"].includes(
+    ["lobby","rules","loading", "result", "review", "listen", "defend", "clue"].includes(
       u.phase,
     ) ||
     u.game === 9

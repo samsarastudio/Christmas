@@ -53,10 +53,12 @@ games.forEach(([name, min], game) =>
     await send("fillBots");
     assert.equal(room.s.players.length, min);
     await send("start");
+    await send("begin");
     for (let i = 0; i < 2000 && room.s.phase !== "result"; i++) {
       now += 6000;
       const s = room.s;
       if (s.phase === "listen") await send("listen");
+      else if (s.phase === "loading") await send("playing");
       else if (s.phase === "review") await send("score");
       else if (s.phase === "clue") await send("next");
       else if (game === 9) await send("call");

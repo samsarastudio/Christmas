@@ -35,20 +35,32 @@ For local Wi-Fi testing, open the computer's LAN address on port 3186. To genera
 
 ## Christmas games
 
-Run npm ci and npm start. Open /games.html on a TV or a laptop connected to the TV. Choose Host on TV. Scan the room QR with a phone camera or open /room.html and enter the six-digit code. Join before the host starts. The TV serves as the referee and does not count as a player. Return to the lobby to change games or players. Changing games resets scores.
+Run npm ci and npm start. Open /games.html on a TV or a laptop connected to the TV. Choose Host on TV. Scan the room QR with a phone camera or open /room.html and enter the six-digit code. Join before the host starts. The TV is a shared display and does not count as a player. On a joined phone, tap Host from this phone and sign in with the existing host password. That player keeps their private game controls and can also run the room. A new host phone replaces the previous one. Disconnect releases control. TV controls remain available as a fallback. Return to the lobby to change games or players. Changing games resets scores.
 
 One Node instance holds live rooms in memory. Restarting the server ends all games. Rooms expire after six hours without requests. Refreshing the same browser restores the host or player using local storage. Use a separate browser profile for each player. If someone loses their browser session, return to the lobby, remove their old name and let them join again.
 
 For LAN play, use the Wi-Fi IP address of the host and keep all devices on a network that permits peer connections. Opening localhost on the host automatically prefers its Wi-Fi IPv4 address for the QR. Set SHARE_ORIGIN to a reachable origin including protocol and port to override this on machines with multiple networks or behind a proxy. Use a trusted network, or HTTPS and proxy rate limits for internet access. Keep the host tab open and sound enabled for the audio game.
 
+### Auto play
+
+Select View rules on the host phone or TV. Everyone sees the rules for that game until the host chooses Start game. Auto play runs five rounds with shared countdowns. Results stay up for 12 seconds, or 30 seconds for drawing chains. Choose Stay on results to stop the countdown. Back to lobby lets the host change the game, players or Auto play setting. With Auto play off, standard quiz, acting, word entry and voting time limits still apply.
+
+Bingo calls every four seconds. Missed ONNU! turns draw and pass after 20 seconds. Song attempts still need a host decision and time out after 40 seconds. In Kettittundu tap Play on the TV if the browser blocks audio. Keep the TV tab open. Timers advance on the first room request after the deadline.
+
 ### Testing with simulated players
 
 Choose Host on TV, then Admin login in the TV lobby. The server reads ADMIN_PIN or a private admin-pin file under DATA_DIR at startup. If neither is present, login is disabled. Keep leading zeroes. For Docker set the environment variable or mount the file inside /data. Use a stronger secret and HTTPS before internet exposure.
 
-Add AI player adds one seat. Fill to minimum adds enough to start. Bots play through the same server actions as phones, with simulated responses for physical activities. The host still runs the TV controls, such as judging songs and calling Bingo numbers. Return to the lobby to remove individual bots, clear the AI seats, or sign out. Signing out clears the bots and keeps human players. Access lasts for the current room on the host browser until sign-out or room closure.
+Add AI player adds one seat. Fill to minimum adds enough to start. Bots play through the same server actions as phones, with simulated responses for physical activities. Use either the host phone or the TV to judge songs and review answers. Return to the lobby to remove individual bots, clear the AI seats, or sign out. Signing out clears the bots and keeps human players. Access lasts for the current room on the host browser until sign-out or room closure.
 
 ## Group progress
 
 Sign in as host, open a group and choose Group progress. Each member has a first recorded personal link open, first match reveal and last activity time. The link count includes the host when they open their own personal link. Returning through My groups or the host dashboard updates activity without counting as a link open. Profile edits, wishlist changes, reveals and group management count as activity. Messages and background refreshes do not. The progress screen checks for changes every five seconds.
 
 A link identifies a profile. If someone else opens a forwarded link, it counts for the same profile. Earlier events cannot be reconstructed. Unknown means tracking data was unavailable, while Pending means no event has been recorded since tracking began for that member or draw.
+
+### Kettittundu music
+
+The default mix uses 100 SoundCloud links in songs.json. Each group of five draws two recent selections followed by three from the wider film collection. Tracks may be edits or covers. Only the TV loads the player. The four choices and 25-second timer open after playback begins. A failed load skips to another song after 12 seconds at most. Two consecutive failures switch the room to six local instrumental arrangements. Select Use SoundCloud in the TV lobby to retry.
+
+For offline play choose Use offline tunes or select 4–100 audio files on the TV. Filenames become the answer choices. Reselect custom files after a refresh. The built-in ten-second MP3s are in public/tunes. Run node make-melodies.cjs with FFmpeg installed to rebuild them. See SONG-SOURCES.md for credits.
