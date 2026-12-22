@@ -132,6 +132,7 @@ function api(b, req) {
       name,
       wish: field(b.wish ?? "", 500),
       token: key,
+      openedAt: null,
     });
     if (!adding) i = p.length - 1;
   }
@@ -153,6 +154,7 @@ function api(b, req) {
       budget: field(b.budget, 30, 1),
       match,
       notes: p.map(() => []),
+      reveals: p.map(() => null),
     });
   }
   const round =
@@ -161,7 +163,13 @@ function api(b, req) {
   const r = e.rounds[round],
     playing = me && r?.match[i] != null;
   if (me && action === "create" && b.photo) setPhoto(e, me, b.photo);
-  if (action === "photo" && me) setPhoto(e, me, b.photo);
+  const now = Date.now();
+  if (action === "visit") me.openedAt ??= now;
+  else if (action === "reveal") {
+    check(playing, "No match to reveal.");
+    r.reveals ??= [];
+    r.reveals[i] ??= now;
+  } else if (action === "photo" && me) setPhoto(e, me, b.photo);
   else if (action === "wish" && me) me.wish = field(b.wish, 500);
   else if (action === "messaging") {
     check(i === 0, "Only the host can change messaging.");
@@ -173,8 +181,10 @@ function api(b, req) {
       thread = r.notes[out ? i : r.match.indexOf(i)];
     check(thread.length < 200, "This conversation is full.");
     thread.push({ out, text: field(b.text, 300, 1) });
-  } else check(["get", "create", "add", "draw"].includes(action));
+  } else check(["get", "resume", "create", "add", "draw"].includes(action));
   if (action !== "get") {
+    // Keep anonymous conversations out of the host's activity timeline.
+    if (action !== "send") me.lastActiveAt = now;
     const path = dir + "/" + code + ".json";
     fs.writeFileSync(path + ".tmp", JSON.stringify(e), { mode: 0o600 });
     fs.renameSync(path + ".tmp", path);
@@ -205,7 +215,15 @@ function api(b, req) {
         members: x.match.flatMap((v, j) => (v == null ? [] : [j])),
       })),
     });
-    if (i === 0) result.links = p.map((x) => x.token);
+    if (i === 0) {
+      result.links = p.map((x) => x.token);
+      const latest = e.rounds.at(-1);
+      result.progress = p.map((member, index) => ({
+        openedAt: member.openedAt,
+        lastActiveAt: member.lastActiveAt,
+        revealedAt: latest?.reveals?.[index],
+      }));
+    }
     if (playing) {
       const x = p[r.match[i]];
       Object.assign(result, {

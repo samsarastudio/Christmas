@@ -77,12 +77,21 @@ test("personal links stay bound to one profile and draw", async (t) => {
       if (index === 0) assert.deepEqual(profile.links, keys);
       else {
         assert.equal(profile.links, undefined);
+        assert.equal(profile.progress, undefined);
         for (const other of keys.filter((value) => value !== key))
           assert.equal(JSON.stringify(profile).includes(other), false);
       }
     }
   }
   await checkLinkAccess(false);
+  const progress = async () =>
+    (
+      await (
+        await api({ action: "get", token: links[0].split("/").pop() })
+      ).json()
+    ).progress;
+  assert.ok((await progress()).every((row) => row.openedAt === null));
+  assert.equal((await api({ action: "reveal", token })).status(), 400);
   const friend = await browser.newPage({
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -102,6 +111,11 @@ test("personal links stay bound to one profile and draw", async (t) => {
   });
   assert.equal(guestHost.status(), 401);
   await friend.waitForSelector("[data-go=copy-1]");
+  assert.equal(await friend.locator("[data-go=progress]").count(), 0);
+  const firstVisit = (await progress())[1];
+  assert.ok(firstVisit.openedAt);
+  await api({ action: "get", token });
+  assert.deepEqual((await progress())[1], firstVisit);
   assert.equal(await friend.locator("[data-go^=copy-]").count(), 1);
   assert.equal(await copy(friend, 1), links[1]);
   await friend.click("[data-go=wish]");
@@ -121,10 +135,19 @@ test("personal links stay bound to one profile and draw", async (t) => {
   await host.waitForSelector(".stage");
   await host.waitForSelector("[data-go=reveal]");
   await host.click("[data-go=home]");
+  assert.equal((await progress())[1].revealedAt, null);
   assert.equal(await copy(host, 1), links[1]);
   await friend.click("[data-go=reveal]");
   const match = await friend.textContent(".box h2");
   assert.notEqual(match, "Sam");
+  const firstReveal = (await progress())[1].revealedAt;
+  assert.ok(firstReveal);
+  await host.click("[data-go=progress]");
+  await host.waitForSelector(
+    '#progressList:has-text("Links opened 1/3 · Revealed 1/3")',
+  );
+  assert.equal(await host.locator(".member-progress").count(), 3);
+  await host.click("[data-go=home]");
   await friend.click("[data-go=out]");
   await friend.fill("textarea", "Any hints?");
   await friend.click("#send .primary");
@@ -162,6 +185,11 @@ test("personal links stay bound to one profile and draw", async (t) => {
   assert.match(await other.textContent(".note"), /Any hints/);
   await other.goto(links[2]);
   await other.waitForSelector('[data-go=reveal]:has-text("Lee")');
+  const rows = await progress();
+  assert.equal(rows[1].openedAt, firstVisit.openedAt);
+  assert.equal(rows[1].revealedAt, firstReveal);
+  assert.ok(rows[2].openedAt);
+  assert.equal(rows[2].revealedAt, null);
   await checkLinkAccess(true);
   await other.click("[data-go=home]");
   assert.equal(await other.locator("[data-go^=copy-]").count(), 1);

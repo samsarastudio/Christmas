@@ -683,3 +683,22 @@ hr {
   font-size: 15px;
   color: var(--red);
 }
+.progress-summary small {
+  margin-top: 3px;
+  font-weight: normal;
+}
+.member-progress .person {
+  margin-bottom: 10px;
+}
+.member-progress .row {
+  font-size: 14px;
+  gap: 2px 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+}
+.member-progress .row span {
+  color: #645b50;
+}
+.member-progress .row strong {
+  color: var(--ink);
+}

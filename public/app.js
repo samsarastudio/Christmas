@@ -52,7 +52,7 @@ async function request(action, data = {}, id = code, token = e?.token) {
   const result = await r.json();
   if (n !== seq) return false;
   if (r.status === 401) {
-    if (action === "get" && view === "loading") {
+    if (view === "loading") {
       if (await hostLogin()) return request(action, data, id, token);
       modal.close();
     } else {
@@ -235,12 +235,86 @@ function setup() {
 }
 const paused =
   '<p class="paused" role="status">The host has paused messaging. Past notes are still available.</p>';
+function progressCounts() {
+  const count = (key) =>
+    e.progress.filter((row) => row[key]).length + "/" + e.count;
+  return (
+    "Links opened " +
+    count("openedAt") +
+    " · " +
+    (e.locked ? "Revealed " + count("revealedAt") : "Draw pending")
+  );
+}
+function progressSummary() {
+  return (
+    "<span><b>Group progress</b><small>" +
+    progressCounts() +
+    "</small></span>" +
+    icon("chevron-right")
+  );
+}
+function progressDetails() {
+  const when = (time) =>
+    new Date(time).toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  const status = (time) =>
+    time
+      ? "<strong>✓ " + when(time) + "</strong>"
+      : time === null
+        ? "Pending"
+        : "Unknown";
+  return (
+    "<b>" +
+    progressCounts() +
+    "</b>" +
+    e.progress
+      .map(
+        (row, i) =>
+          '<div class="box member-progress"><div class="person">' +
+          avatar(i) +
+          "<b>" +
+          esc(e.names[i]) +
+          (i === 0 ? " · Host" : "") +
+          "</b></div>" +
+          '<div class="row">First link open<span>' +
+          status(row.openedAt) +
+          "</span></div>" +
+          '<div class="row">Match revealed<span>' +
+          (e.locked ? status(row.revealedAt) : "Awaiting draw") +
+          "</span></div>" +
+          '<div class="row">Last activity<span>' +
+          (row.lastActiveAt ? when(row.lastActiveAt) : "Unknown") +
+          "</span></div></div>",
+      )
+      .join("")
+  );
+}
+function progressView() {
+  if (!e.progress) return;
+  show(
+    "progress",
+    "Group progress",
+    btn("home", "← Back to group") +
+      "<p><small>Times are local to you. Opening a shared link counts for its owner. Earlier visits may be unknown. Messages and automatic refreshes don’t count as activity.</small></p>" +
+      '<div id="progressList">' +
+      progressDetails() +
+      "</div>",
+    esc(e.title),
+  );
+}
 function home() {
   openGift = false;
   const host = e.i === 0;
   let body = host
     ? "<p>Send each friend their own link privately. Anyone with their link can see their match and messages.</p>"
     : "<p>Your personal link opens your wishlist, messages and match. Keep it private.</p>";
+  if (host && e.progress)
+    body += btn("progress", progressSummary(), "box progress-summary");
   if (host)
     body +=
       '<div class="box row"><b>Anonymous messages</b>' +
@@ -393,7 +467,20 @@ function ceremony() {
   }, 2750);
 }
 function unwrap(b) {
-  const finish = () => {
+  const finish = async () => {
+    try {
+      if (
+        !(await request("reveal", { round: e.round })) ||
+        !b.isConnected ||
+        !modal.open
+      )
+        return;
+    } catch (err) {
+      b.disabled = false;
+      b.classList.remove("opening");
+      fail(err);
+      return;
+    }
     openGift = true;
     roundView();
     if (calm()) return;
@@ -436,8 +523,8 @@ function unwrap(b) {
       anim.onfinish = () => bit.remove();
     }
   };
-  if (calm()) return finish();
   b.disabled = true;
+  if (calm()) return finish();
   b.classList.add("opening");
   setTimeout(() => {
     if (b.isConnected && modal.open) finish();
@@ -547,7 +634,14 @@ async function loadEvent(id, t, direct = false) {
       "<p>Ask your host to send you the link next to your name.</p>",
     );
   try {
-    if (await request("get", {}, id, t.replace(/^claim-/, ""))) {
+    if (
+      await request(
+        direct ? "visit" : "resume",
+        {},
+        id,
+        t.replace(/^claim-/, ""),
+      )
+    ) {
       if (direct && e.locked && e.recipient) roundView();
       else home();
     }
@@ -682,6 +776,9 @@ async function go(k, b) {
         b.disabled = false;
       }
       return;
+    case "progress":
+      if (e.i === 0 && (await request("get"))) progressView();
+      return;
     case "home":
       return home();
     case "wish":
@@ -763,7 +860,7 @@ setInterval(async () => {
   if (
     !modal.open ||
     content.querySelector(".opening") ||
-    !["home", "round", "in", "out"].includes(view) ||
+    !["home", "progress", "round", "in", "out"].includes(view) ||
     content.querySelector("details[open],:checked,input:focus,button:disabled")
   )
     return;
@@ -777,11 +874,18 @@ setInterval(async () => {
     v = view;
   try {
     if (
-      !(await request("get", v === "home" ? {} : { round: e.round })) ||
+      !(await request(
+        "get",
+        v === "home" || v === "progress" ? {} : { round: e.round },
+      )) ||
       old === JSON.stringify(e) ||
       view !== v
     )
       return;
+    if (v === "progress") {
+      $("#progressList").innerHTML = progressDetails();
+      return;
+    }
     if (v === "in" || v === "out") {
       $("#notes").innerHTML = notes(v);
       $("#send").hidden = !e.messaging;

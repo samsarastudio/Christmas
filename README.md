@@ -46,3 +46,9 @@ For LAN play, use the Wi-Fi IP address of the host and keep all devices on a net
 Choose Host on TV, then Admin login in the TV lobby. The server reads ADMIN_PIN or a private admin-pin file under DATA_DIR at startup. If neither is present, login is disabled. Keep leading zeroes. For Docker set the environment variable or mount the file inside /data. Use a stronger secret and HTTPS before internet exposure.
 
 Add AI player adds one seat. Fill to minimum adds enough to start. Bots play through the same server actions as phones, with simulated responses for physical activities. The host still runs the TV controls, such as judging songs and calling Bingo numbers. Return to the lobby to remove individual bots, clear the AI seats, or sign out. Signing out clears the bots and keeps human players. Access lasts for the current room on the host browser until sign-out or room closure.
+
+## Group progress
+
+Sign in as host, open a group and choose Group progress. Each member has a first recorded personal link open, first match reveal and last activity time. The link count includes the host when they open their own personal link. Returning through My groups or the host dashboard updates activity without counting as a link open. Profile edits, wishlist changes, reveals and group management count as activity. Messages and background refreshes do not. The progress screen checks for changes every five seconds.
+
+A link identifies a profile. If someone else opens a forwarded link, it counts for the same profile. Earlier events cannot be reconstructed. Unknown means tracking data was unavailable, while Pending means no event has been recorded since tracking began for that member or draw.
