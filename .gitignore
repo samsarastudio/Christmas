@@ -1,0 +1,10 @@
+node_modules/
+data/
+preview.png
+mobile.png
+.env
+envelope.png
+demo-run/
+mobile-test.png
+.env.*
+*.log

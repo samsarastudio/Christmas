@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Game room • MerryPost</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/games.css" />
+    <link rel="stylesheet" href="/room.css" />
+    <script defer src="/catalog.js"></script>
+    <script defer src="/sounds.js"></script>
+    <script defer src="/host.js"></script>
+    <script defer src="/room.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/games.html" class="brand">MerryPost</a
+      ><a class="games-link" href="/games.html">All games</a>
+    </header>
+    <div role="main" id="room">Opening room…</div>
+    <dialog id="admin" aria-labelledby="adminTitle">
+      <form id="login">
+        <h2 id="adminTitle">Admin mode</h2>
+        <p>Add simulated players to test a game on this TV.</p>
+        <label
+          >Admin PIN
+          <input
+            type="password"
+            required
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="64"
+            id="pin"
+            autofocus
+          />
+        </label>
+        <p id="loginError" role="alert"></p>
+        <button class="primary">Sign in</button>
+        <button type="button" id="cancel">Cancel</button>
+      </form>
+    </dialog>
+    <div id="notice" role="alert"></div>
+  </body>
+</html>

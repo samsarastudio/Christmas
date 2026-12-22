@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>MerryPost • Secret Santa for friends</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/lucide.min.js"></script>
+    <script defer src="/host.js"></script>
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/" aria-label="MerryPost home"
+        ><svg viewBox="0 0 54 44" width="47" fill="#bd3024">
+          <g transform="rotate(-10 27 22)">
+            <rect x="3" y="7" width="48" height="32" rx="5" />
+            <path
+              d="M4 10L27 27 50 10"
+              fill="none"
+              stroke="#fff8e9"
+              stroke-width="2.5"
+            />
+            <path
+              fill="#fff8e9"
+              d="M27 21C19 12 13 23 27 31C41 23 35 12 27 21"
+            />
+          </g></svg
+        >MerryPost</a
+      >
+      <nav>
+        <button data-go="help" aria-label="How it works">
+          <i data-lucide="circle-help"></i>How it works</button
+        ><a class="games-link" href="/games.html"><i data-lucide="gamepad-2"></i>Games</a>
+        <button class="outline" data-go="mine">
+          <i data-lucide="users"></i>My groups
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section>
+        <h1>Secret Santa,<br /><em>made merry.</em></h1>
+        <p>
+          Open the personal link your host sent you to see your group, share wishes, and unwrap your match.
+        </p>
+        <form id="start">
+          <button class="primary">
+            <i data-lucide="lock"></i> Host login
+          </button>
+          <div class="join">Guests don’t need a password.</div>
+        </form>
+      </section>
+    </main>
+    <dialog>
+      <button aria-label="Close" class="close" data-go="close">
+        <i data-lucide="x"></i>
+      </button>
+      <article></article>
+      <div id="error" role="alert"></div>
+    </dialog>
+  </body>
+</html>

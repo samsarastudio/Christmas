@@ -1,0 +1,325 @@
+#room {
+  width: min(1080px, 92%);
+  margin: 30px auto 60px;
+  text-align: center;
+}
+#room.phone {
+  max-width: 530px;
+}
+#room h1 {
+  font-size: clamp(32px, 4vw, 65px);
+  text-wrap: balance;
+}
+#room h2 {
+  font-size: clamp(25px, 3vw, 42px);
+  margin: 16px 0;
+  line-height: 1.12;
+}
+#room h3 {
+  margin: 12px 0;
+}
+#room p {
+  margin: 12px auto;
+  max-width: 58ch;
+}
+#room button,
+#room input,
+#room select {
+  padding: 12px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #fffcf6;
+  margin: 5px;
+  max-width: 95%;
+  overflow-wrap: anywhere;
+}
+#room button:hover:not(:disabled) {
+  border-color: var(--red);
+  transform: translateY(-2px);
+}
+#room button.go {
+  background: var(--red);
+  color: white;
+  border-color: transparent;
+  box-shadow: 0 3px #852417;
+}
+#room button:disabled {
+  opacity: 0.52;
+}
+#room input {
+  width: 94%;
+}
+#room form {
+  max-width: 450px;
+  margin: auto;
+}
+#room .art {
+  width: 88px;
+  margin: 0 auto 12px;
+}
+#room .split {
+  display: grid;
+  grid-template-columns: minmax(270px, 0.9fr) 1.15fr;
+  gap: 24px;
+  margin: 26px 0;
+}
+.panel {
+  padding: clamp(15px, 2vw, 30px);
+  background: #fffdf7;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 5px #eadfc9;
+  margin: 18px auto;
+  overflow-wrap: anywhere;
+}
+.split .panel {
+  margin: 0;
+}
+#room img {
+  width: min(100%, 36vh, 340px);
+  display: block;
+  margin: auto;
+}
+#room .code {
+  color: var(--red);
+  font: bold clamp(32px, 4vw, 64px) DM;
+  letter-spacing: 0.12em;
+}
+#room .tag {
+  color: var(--red);
+  font-weight: bold;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 10px 0;
+}
+#room .personRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  border-bottom: 1px dashed var(--line);
+  padding: 8px;
+  gap: 8px;
+}
+#room .personRow button {
+  margin: 0;
+  padding: 4px 12px;
+  font-size: 14px;
+}
+#room .personRow b {
+  flex: 1;
+}
+#room .hero {
+  font: clamp(36px, 5vw, 76px)/1.1 Fraunces;
+  margin: 20px auto;
+  color: var(--red);
+}
+#room .secret {
+  font: 32px Fraunces;
+  padding: 22px;
+  background: #154a3a;
+  border-radius: 16px;
+  color: white;
+}
+#room .options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 18px auto;
+}
+#room .options button,
+.choice {
+  padding: 18px 8px;
+  margin: 0;
+  max-width: 100%;
+  background: #f9edda;
+  border-radius: 14px;
+  font-size: clamp(16px, 2vw, 26px);
+}
+#room .options :nth-child(2),
+#room .options :nth-child(3) {
+  background: #e0f1e6;
+}
+#room .board {
+  margin: auto;
+  max-width: 430px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+.board b {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: #f5ecd9;
+  font-size: 22px;
+}
+.board b.mark {
+  background: #176149;
+  color: white;
+}
+#room .card {
+  display: inline-grid;
+  place-items: center;
+  color: white;
+  width: 88px;
+  height: 118px;
+  font: 32px Fraunces;
+  border: 4px solid white;
+  border-radius: 12px;
+  margin: 4px;
+  box-shadow: 0 2px 6px #0002;
+}
+#room .card small {
+  color: white;
+  font: 14px DM;
+}
+#room .Blue {
+  background: #245292;
+}
+#room .Red {
+  background: #b62b23;
+}
+#room .Gold {
+  background: #976400;
+}
+#room .Green {
+  background: #166249;
+}
+#room canvas {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  margin: 12px auto;
+  border: 2px dashed var(--line);
+  background: white;
+  border-radius: 14px;
+}
+#room #pad {
+  touch-action: none;
+}
+#room .chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-bottom: 1px dashed var(--line);
+  padding: 15px 0;
+}
+#room .chain canvas {
+  width: min(210px, 90%);
+  margin: 0;
+}
+#room .invalid {
+  text-decoration: line-through;
+  color: var(--red);
+}
+#notice:not(:empty) {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 14px;
+  border-radius: 12px;
+  background: #852417;
+  color: white;
+  width: max-content;
+  max-width: 95vw;
+}
+#timer {
+  font-size: 1.4em;
+  color: var(--red);
+}
+@media (max-width: 710px) {
+  #room .split {
+    grid-template-columns: 1fr;
+  }
+  #room {
+    margin: 18px auto;
+  }
+  #room .art {
+    width: 68px;
+  }
+}
+#room #onnu {
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+  accent-color: var(--red);
+}
+@media (min-width: 711px) {
+  body:has(.hosting) header {
+    height: 60px;
+  }
+  #room.hosting {
+    margin: 16px auto;
+  }
+  #room.hosting .art {
+    display: inline-block;
+    width: 64px;
+    vertical-align: middle;
+    margin: 0 16px 0 0;
+  }
+  #room.hosting h1 {
+    display: inline;
+    vertical-align: middle;
+    font-size: clamp(26px, 3.5vw, 52px);
+  }
+  #room.hosting .tag {
+    display: none;
+  }
+  #room.hosting .split {
+    margin: 16px 0;
+  }
+  #room.hosting .panel {
+    padding: 16px 22px;
+  }
+  #room.hosting h2 {
+    margin: 6px 0;
+    font-size: 32px;
+  }
+  #room.hosting .code {
+    font-size: 40px;
+  }
+  #room.hosting img {
+    width: min(100%, 38vh, 400px);
+  }
+  #room.hosting .roster {
+    max-height: 18vh;
+    overflow: auto;
+  }
+  #room.hosting p {
+    margin: 6px auto;
+  }
+  #room.hosting .games-link {
+    padding: 4px;
+  }
+}
+@media (max-width: 470px) {
+  #room .options {
+    grid-template-columns: 1fr;
+  }
+}
+.botTools {
+  margin: 10px auto;
+  padding: 10px;
+  background: #e1f1e8;
+  border-radius: 16px;
+}
+.botTools b {
+  display: block;
+}
+#room .botTools button {
+  font-size: 14px;
+  padding: 9px 12px;
+}
+#admin #cancel {
+  display: block;
+  margin: 20px auto 0;
+}
+#loginError {
+  color: var(--red);
+}

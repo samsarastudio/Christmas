@@ -1,0 +1,88 @@
+const games = [
+  [
+    "Kallanum Policeum",
+    4,
+    "Deduction",
+    "Draw a secret role. The Police get one guess to catch the Kallan.",
+    20,
+  ],
+  [
+    "Abhinaya Samrat",
+    2,
+    "Movie charades",
+    "Mime a film without speaking. Guess the title in 60 to 180 seconds.",
+    20,
+  ],
+  [
+    "Paattupetti",
+    2,
+    "Antakshari",
+    "Buzz in and sing two lines that fit the starting sound or scenario.",
+    20,
+  ],
+  [
+    "Mallu Imposter",
+    3,
+    "Secret words",
+    "Some players have a slightly different word. Give one clue each for three rounds, then vote for the imposters.",
+    20,
+  ],
+  [
+    "Thallu Master",
+    2,
+    "Trivia",
+    "Answer on your phone within 25 seconds. Fast correct answers earn extra points.",
+    20,
+  ],
+  [
+    "Naattukar Enthu Parayum?",
+    3,
+    "Most likely to",
+    "Vote for the friend who fits the prompt in 20 seconds. The top pick gets 15 seconds to explain.",
+    20,
+  ],
+  [
+    "Varayum Kathayum",
+    3,
+    "Drawing",
+    "Sketch a prompt, pass it along and guess what someone else drew. Watch the chain unfold on the TV.",
+    20,
+  ],
+  [
+    "ONNU!",
+    2,
+    "Cards",
+    "Match the colour or symbol. Call ONNU! when you have one card left and race to empty your hand.",
+    20,
+  ],
+  [
+    "Peru, Sthalam, Jeevi, Sadhanam",
+    2,
+    "Word race",
+    "Find a name, place, animal and object that all start with the same letter before time runs out.",
+    20,
+  ],
+  [
+    "BINGO!",
+    2,
+    "Numbers",
+    "Each called number is marked automatically. Complete five lines first to win.",
+    50,
+  ],
+  [
+    "Kavala Mafia",
+    5,
+    "Murder mystery",
+    "The Mafia strike at night and the healer can protect someone. Debate and vote during the day to expose the Mafia.",
+    20,
+  ],
+  [
+    "Kettittundu!",
+    2,
+    "Sound quiz",
+    "Turn up the TV volume. Listen to each clip and race to identify the sound on your phone.",
+    20,
+  ],
+];
+
+if (typeof module !== "undefined") module.exports = games;
