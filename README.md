@@ -51,7 +51,7 @@ The selection is stored in DATA_DIR/game-visibility.json. All games start visibl
 
 ### Auto play
 
-Select View rules on the host phone or TV. Everyone sees the rules for that game until the host chooses Start game. Auto play runs five rounds with shared countdowns. Results stay up for 12 seconds, or 30 seconds for drawing chains. Choose Stay on results to stop the countdown. Back to lobby lets the host change the game, players or Auto play setting. With Auto play off, standard quiz, acting, word entry and voting time limits still apply.
+Select Start game → on the host phone. Everyone sees the rules for that game until the host chooses Start game. Auto play runs five rounds with shared countdowns. Results stay up for 12 seconds, or 30 seconds for drawing chains. Choose Stay on results to stop the countdown. Back to lobby lets the host change the game, players or Auto play setting. With Auto play off, standard quiz, acting, word entry and voting time limits still apply.
 
 Bingo calls every four seconds. Missed ONNU! turns draw and pass after 20 seconds. Song attempts still need a host decision and time out after 40 seconds. In Kettittundu tap Play on the TV if the browser blocks audio. Keep the TV tab open. Timers advance on the first room request after the deadline.
 
@@ -71,4 +71,4 @@ A link identifies a profile. If someone else opens a forwarded link, it counts f
 
 The default mix uses 100 SoundCloud links in songs.json. Each group of five draws two recent selections followed by three from the wider film collection. Tracks may be edits or covers. Only the TV loads the player. The four choices and 25-second timer open after playback begins. A failed load skips to another song after 12 seconds at most. Two consecutive failures switch the room to six local instrumental arrangements. Select Use SoundCloud in the TV lobby to retry.
 
-For offline play choose Use offline tunes or select 4–100 audio files on the TV. Filenames become the answer choices. Reselect custom files after a refresh. The built-in ten-second MP3s are in public/tunes. Run node make-melodies.cjs with FFmpeg installed to rebuild them. See SONG-SOURCES.md for credits.
+For offline play choose Use offline tunes or select 4–100 audio files on the TV. Filenames become the answer choices. The TV scans each selected file locally for a ten-second section near the middle with minimal silence. Replay uses the same excerpt. If the browser cannot analyze a file, it seeks near the middle instead. Reselect custom files after a refresh. The built-in ten-second MP3s are in public/tunes. Run node make-melodies.cjs with FFmpeg installed to rebuild them. See SONG-SOURCES.md for credits.

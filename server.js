@@ -1,6 +1,6 @@
 const http = require("node:http"),
   fs = require("node:fs"),
-  { randomBytes, randomInt } = require("node:crypto");
+  { randomBytes, randomInt, createHash } = require("node:crypto");
 const dir = process.env.DATA_DIR || "data";
 fs.mkdirSync(dir, { recursive: true });
 function check(ok, msg = "Invalid request") {
@@ -244,6 +244,22 @@ function api(b, req) {
   return result;
 }
 const party = require("./party");
+// Keep the room markup and its assets in sync even when a CDN overrides no-cache.
+const versions = new Map();
+function versionAsset(match, attr, file) {
+  const path = "public/" + file;
+  const { mtimeMs, size } = fs.statSync(path);
+  let entry = versions.get(file);
+  if (!entry || entry.mtimeMs !== mtimeMs || entry.size !== size) {
+    const id = createHash("sha256")
+      .update(fs.readFileSync(path))
+      .digest("hex")
+      .slice(0, 16);
+    entry = { mtimeMs, size, id };
+    versions.set(file, entry);
+  }
+  return attr + '="/' + file + "?v=" + entry.id + '"';
+}
 const server = http.createServer(async (req, res) => {
   res.setHeader(
     "Content-Security-Policy",
@@ -305,6 +321,12 @@ const server = http.createServer(async (req, res) => {
   if (["html", "js", "css"].includes(file.split(".").pop()))
     res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Content-Type", type);
+  if (["room.html", "games.html", "admin.html"].includes(file)) {
+    const html = fs.readFileSync("public/" + file, "utf8");
+    return res.end(
+      html.replace(/(href|src)="\/([\w.-]+\.(?:css|js))"/g, versionAsset),
+    );
+  }
   fs.createReadStream("public/" + file).pipe(res);
 });
 if (require.main === module) server.listen(process.env.PORT || 3186);

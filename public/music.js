@@ -3,6 +3,7 @@ const musicDeck = (() => {
   const info = document.getElementById("trackStatus");
   const local = new Map(),
     clips = new Map();
+  let preparing = false;
   let widget,
     frame,
     api,
@@ -33,6 +34,7 @@ const musicDeck = (() => {
   }
   function clear() {
     serial++;
+    preparing = false;
     clearTimeout(stopTimer);
     clearTimeout(bootTimer);
     frame?.remove();
@@ -135,22 +137,51 @@ const musicDeck = (() => {
         fail(id);
         return;
       }
-      const song = (source = new Audio(URL.createObjectURL(file)));
+      const custom = !!current.local;
+      preparing = true;
+      if (custom) {
+        clearTimeout(bootTimer);
+        message("Finding a clear section…");
+      }
+      const cue = custom ? await localCue(file) : 0;
+      if (id !== serial) return;
+      const song = (source = new Audio());
+      let began = false;
+      function play() {
+        if (id !== serial) return;
+        preparing = false;
+        song.play().catch(() => {
+          if (id === serial) message("Tap Play on this TV to allow audio.");
+        });
+      }
       song.onerror = () => fail(id);
       song.onloadedmetadata = () => {
         if (id !== serial) return;
-        if (Number.isFinite(song.duration))
-          song.currentTime = Math.min(45, Math.max(0, song.duration - 11));
+        const last = Number.isFinite(song.duration)
+          ? Math.max(0, song.duration - 10)
+          : 0;
+        const start = Math.min(cue ?? last * 0.45, last);
+        if (start > 0) {
+          song.onseeked = () => {
+            song.onseeked = null;
+            play();
+          };
+          song.currentTime = start;
+        } else play();
       };
-      song.onplaying = () => started(id);
+      song.onplaying = () => {
+        if (!began) {
+          began = true;
+          started(id);
+        }
+      };
       song.onended = () => ended(id);
-      song.play().catch(() => {
-        if (id === serial) message("Tap Play on this TV to allow audio.");
-      });
-      return;
+      song.preload = "auto";
+      song.src = URL.createObjectURL(file);
     }
   }
   box.querySelector("button").onclick = () => {
+    if (preparing) return;
     if (widget) widget.play();
     else if (source) source.play().catch(() => retry());
     else retry();

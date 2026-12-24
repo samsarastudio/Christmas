@@ -270,7 +270,7 @@ function musicSettings() {
     (tv
       ? "<p>" +
         (state.localCount
-          ? "Keep this tab open. Reselect files after a refresh."
+          ? "Clips favour the middle and avoid quiet gaps. Reselect files after a refresh."
           : "Some tracks are remixes or covers. You can also choose 4–100 files named after the songs. Files stay on this TV.") +
         '</p><label class="filePick">Choose local songs<input id="songFiles" type="file" accept="audio/*" multiple></label>' +
         (!state.offline ? btn("Use offline tunes", "offline") : "") +
@@ -315,7 +315,7 @@ function lobby() {
       ? (paired
           ? '<details id="tvControls"><summary>TV controls</summary>'
           : "") +
-        btn("View rules", "start", "", "go", !ready) +
+        btn("Start game →", "start", "", "go", !ready) +
         btn(
           state.auto ? "Auto play · On" : "Auto play · Off",
           "auto",

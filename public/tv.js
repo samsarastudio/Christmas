@@ -101,6 +101,7 @@ const tvScreen = (() => {
     )
       return;
     clearTimeout(idle);
+    document.documentElement.classList.add("showingSaver");
     saver.hidden = false;
     saver.focus({ preventScroll: true });
     if (source.value === "youtube") youtube();
@@ -121,6 +122,7 @@ const tvScreen = (() => {
     if (!saver.hidden) {
       fallback();
       saver.hidden = true;
+      document.documentElement.classList.remove("showingSaver");
     }
     arm();
   }
@@ -131,6 +133,7 @@ const tvScreen = (() => {
   function stop() {
     clearTimeout(idle);
     saver.hidden = true;
+    document.documentElement.classList.remove("showingSaver");
     fallback();
     full.hidden = show.hidden = source.hidden = true;
   }
@@ -149,22 +152,34 @@ const tvScreen = (() => {
     }
     previous = { screen: s.screen, players: s.players.length };
   }
-  full.onclick = async () => {
+  const isFull = () =>
+    document.fullscreenElement || document.webkitFullscreenElement;
+  async function toggleFull() {
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else if (document.documentElement.requestFullscreen)
-        await document.documentElement.requestFullscreen();
-      else notice("Use the browser’s full screen option.");
+      const root = document.documentElement;
+      if (isFull())
+        await (document.exitFullscreen || document.webkitExitFullscreen).call(
+          document,
+        );
+      else
+        await (root.requestFullscreen || root.webkitRequestFullscreen).call(
+          root,
+        );
     } catch {
       notice("Full screen unavailable. Try the TV browser menu.");
     }
-  };
-  document.addEventListener("fullscreenchange", () => {
-    full.textContent = document.fullscreenElement
-      ? "Exit full screen"
-      : "Full screen";
-  });
-  show.onclick = sleep;
+  }
+  full.onclick = toggleFull;
+  function syncFull() {
+    full.textContent = isFull() ? "Exit full screen" : "Full screen";
+  }
+  document.addEventListener("fullscreenchange", syncFull);
+  document.addEventListener("webkitfullscreenchange", syncFull);
+  function showFromTV() {
+    if (!isFull()) toggleFull();
+    sleep();
+  }
+  show.onclick = showFromTV;
   saver.onclick = wake;
   document.addEventListener("keydown", (e) => {
     if (!saver.hidden && ["Enter", " ", "Escape"].includes(e.key)) {
@@ -186,7 +201,7 @@ const tvScreen = (() => {
     if (localUrl) URL.revokeObjectURL(localUrl);
     localUrl = URL.createObjectURL(chosen);
     local.src = localUrl;
-    sleep();
+    showFromTV();
   };
   if (localStorage.getItem("merrySaver") === "scene") source.value = "scene";
   return { update, stop };

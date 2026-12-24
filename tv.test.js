@@ -52,20 +52,45 @@ test("TV without credentials, phone host QR, screensaver, full screen and wake",
     ),
   );
   assert.equal((await post({ key, op: "start", stage: 1 })).status(), 400);
-  await tv.click("#fullscreen");
-  await tv.waitForFunction(() => !!document.fullscreenElement);
+  assert.match(
+    await tv.locator('link[href^="/room.css"]').getAttribute("href"),
+    /room.css\?v=[0-9a-f]{16}/,
+  );
+  async function checkCoverage(selector = "#saver") {
+    await tv.waitForSelector(selector);
+    assert(
+      await tv.locator(selector).evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        return (
+          rect.x <= 0.5 &&
+          rect.y <= 0.5 &&
+          rect.right >= innerWidth - 0.5 &&
+          rect.bottom >= innerHeight - 0.5
+        );
+      }),
+    );
+    assert(await tv.isHidden("#room"));
+    assert(await tv.isHidden("header"));
+  }
   if (process.env.TEST_YT) {
     await tv.click("#showSaver");
     await tv
       .waitForSelector(".youtube:not([hidden]) iframe", { timeout: 17500 })
-      .then(() => console.log("YouTube playing"))
-      .catch(() => console.log("Using fireplace fallback"));
+      .then(() => true)
+      .catch(() => false)
+      .then(async (playing) => {
+        if (playing) {
+          await checkCoverage(".youtube iframe");
+          console.log("YouTube playing at full size");
+        } else console.log("Using fireplace fallback");
+      });
     await tv.mouse.click(560, 360);
   }
   await tv.selectOption("#saverSource", "scene");
   await tv.clock.install();
   await tv.click("#showSaver");
-  await tv.waitForSelector("#saver");
+  await tv.waitForFunction(() => !!document.fullscreenElement);
+  await checkCoverage();
   await tv.mouse.click(300, 200);
   await tv.clock.fastForward(61000);
   await tv.waitForSelector("#saver");
@@ -104,7 +129,7 @@ test("TV without credentials, phone host QR, screensaver, full screen and wake",
   await phone.reload();
   await phone.waitForSelector("[data-op=start]:enabled");
   await phone.click("[data-op=saver]");
-  await tv.waitForSelector("#saver");
+  await checkCoverage();
   await tv.mouse.click(480, 280);
   await tv.waitForSelector("#saver", { state: "hidden" });
   await phone.click("[data-op=saver]");
