@@ -23,21 +23,21 @@ async function run(g){
  }
  const tv=await page(1280);
  try{
-  await tv.request.post(url+'/host',{data:{action:'login',password:process.env.HOST_PASSWORD}});await tv.goto(url+'/games.html');await tv.locator('#cards button').nth(g).click();await tv.click('#host');
+  await tv.goto(url+'/games.html');await tv.locator('#cards button').nth(g).click();await tv.click('#host');
 
   const png=PNG.sync.read(await tv.locator('#room img').screenshot()),link=qr(png.data,png.width,png.height).data;
   assert(link.startsWith(url+'/room.html?join='));
   if(g===11){await click(tv,'offline');await ready(tv,'text=6 offline instrumental clips');}
   const phones=[];
   for(let i=0;i<min;i++){
-   const p=await page(420);phones.push(p);await p.goto(link);await ready(p,'#join');
+   const p=await page(420);phones.push(p);await p.goto(i?link.split("#")[0]:link);await ready(p,'#join');
    if(i===0&&g===0){t0=Date.now();await wait(800);await p.locator('[name=nickname]').pressSequentially(names[i],{delay:145});await wait(450)}
    else await p.fill('[name=nickname]',names[i]);
    await p.click('#join .go');await ready(p,'.personRow');
   }
-  await ready(tv,op('start')+':enabled');
+  const host=phones[0];await ready(host,op('start')+':enabled');
   if(!t0)t0=Date.now();
-  await wait(g===0?1900:950);await click(tv,'start');await wait(3000);await click(tv,'begin');await ready(tv,op('lobby'));
+  await wait(g===0?1900:950);await click(host,'start');await wait(3000);await click(host,'begin');await ready(host,op('lobby'));
   const [a,b,c]=phones;
   const secrets=()=>Promise.all(phones.map(p=>text(p,'.secret')));
   const pick=(p,i,action='answer')=>p.click(op(action)+'[data-v="'+i+'"]');
@@ -48,14 +48,14 @@ async function run(g){
     await wait(3100);await pick(phones[officer],roles.indexOf('Kallan'),'pick');break;
    }
    case 1:await ready(a,'.secret');await wait(3500);await pick(a,1,'pick');break;
-   case 2:await ready(a,op('buzz'));await wait(1450);await click(a,'buzz');await ready(tv,op('yes'));await wait(2350);await click(tv,'yes');break;
+   case 2:await ready(a,op('buzz'));await wait(1450);await click(a,'buzz');await ready(host,op('yes'));await wait(2350);await click(host,'yes');break;
    case 3:{
     const roles=await secrets();assert.equal(new Set(roles).size,2);
-    for(let j=0;j<3;j++){await wait(1550);await click(tv,'next')}
+    for(let j=0;j<3;j++){await wait(1550);await click(host,'next')}
     await ready(a,op('answer'));await wait(1450);await vote(roles.findIndex(x=>roles.filter(y=>x===y).length===1));break;
    }
    case 4:case 11:{
-    if(g===11){await wait(1250);at=Date.now();info.tune=await tv.evaluate(()=>state.sound.tune);await click(tv,'listen')}
+    if(g===11){await wait(1250);at=Date.now();info.tune=await tv.evaluate(()=>state.sound.tune);await click(host,'listen')}
     await ready(a,op('answer'));await wait(g===11?4200:2700);const opts=await a.locator('.options button').allTextContents();
     const correct=opts.findIndex(v=>['Alappuzha','Pathimugam','Premam','Idukki','Chingam','Plantain','Jeethu Joseph','Great hornbill','11','Periyar','Chenda','Thrissur'].includes(v));
     await pick(a,correct<0?0:correct);await wait(650);await pick(b,correct===2?0:2);
@@ -63,7 +63,7 @@ async function run(g){
      require('child_process').execFileSync('ffmpeg',['-y','-loglevel','error','-i','public/tunes/'+info.tune+'.mp3','-t','4.85',dir+'quiz.webm']);info.audio=(at-t0)/1000;
     }break;
    }
-   case 5:await ready(a,op('answer'));await wait(2350);await vote(1);await ready(tv,'#timer');await wait(2100);await click(tv,'next');break;
+   case 5:await ready(a,op('answer'));await wait(2350);await vote(1);await ready(tv,'#timer');await wait(2100);await click(host,'next');break;
    case 6:{
     const templates=[[[70,230,530,230,450,320,150,320,70,230],[290,230,290,60,450,200,290,200],[190,225,190,150,250,150,250,225],[80,348,150,336,220,350,300,336,385,350,460,336]],
     [[300,35,170,180,245,180,125,305,475,305,355,180,430,180,300,35],[275,305,275,365,325,365,325,305]],
@@ -101,15 +101,15 @@ async function run(g){
    }
    case 7:{
     for(let j=0;j<350;j++){
-     await tv.waitForFunction(()=>document.querySelector('[data-op=start]')||document.querySelector('.panel h2')?.innerText.endsWith('to play'));
-     if(await tv.locator(op('start')).count())break;
+     await tv.waitForFunction(()=>document.querySelector('.results')||document.querySelector('.panel h2')?.innerText.endsWith('to play'));
+     if(await host.locator(op('start')).count())break;
      const i=j%2,p=phones[i];
      await ready(p,op('draw'));await wait(j===0?1600:240);
      if(await p.locator(op('play')).count()){
       if(await p.locator('#onnu').count())await p.check('#onnu');
       await click(p,'play');
      }else await click(p,'draw');
-     await tv.waitForFunction(n=>document.querySelector('[data-op=start]')||document.querySelector('.panel h2')?.innerText.startsWith(n),names[1-i]);
+     await tv.waitForFunction(n=>document.querySelector('.results')||document.querySelector('.panel h2')?.innerText.startsWith(n),names[1-i]);
     }break;
    }
    case 8:{
@@ -118,16 +118,16 @@ async function run(g){
      await ready(p,'#words');await wait(650);
      for(let i=0;i<4;i++)await p.locator('#words input').nth(i).pressSequentially(row[i],{delay:100});
      await wait(800);await p.click('#words button');
-    }));await ready(tv,op('score'));await wait(2000);await click(tv,'score');break;
+    }));await ready(host,op('score'));await wait(2000);await click(host,'score');break;
    }
-   case 9:await ready(a,'.board');await wait(1200);for(let n=0;n<25;n++){await click(tv,'call');await wait(330);if(await tv.locator(op('start')).count())break}break;
+   case 9:await ready(a,'.board');await wait(1200);for(let n=0;n<25;n++){await click(host,'call');await wait(330);if(await host.locator(op('start')).count())break}break;
    case 10:{
     const roles=await secrets();selected=roles.indexOf('Mafia');let villager=roles.indexOf('Villager');
     await wait(2250);await pick(phones[selected],villager);await wait(800);await pick(phones[roles.indexOf('Healer')],villager);
     await tv.waitForSelector('h2:text("Day 1")');await wait(2100);await vote(selected);break;
    }
   }
-  await ready(tv,op('start'));await ready(phones[selected],'.personRow');
+  await ready(host,op('start'));await ready(phones[selected],'.personRow');
   info.result=await text(tv,'.panel h2');assert(!errors.length,errors.join(' '));await wait(2850);
   info.duration=(Date.now()-t0)/1000;info.phone=names[selected];
   console.log('PASS',g,info.result,info.duration);

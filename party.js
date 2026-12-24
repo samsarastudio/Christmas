@@ -833,6 +833,8 @@ async function party(req, b, authorizeHost) {
       code,
       host: token(),
       display,
+      pairing: display ? token() : null,
+      inviteVersion: 0,
       pending: display ? req.socket?.remoteAddress : null,
       created: Date.now(),
       screen: 0,
@@ -854,33 +856,50 @@ async function party(req, b, authorizeHost) {
   const r = rooms.get(code);
   check(r, "Room not found or closed.");
   if (op === "join" || op === "hostJoin") {
-    if (op === "hostJoin") {
-      check(typeof authorizeHost === "function");
-      authorizeHost();
-      check(!r.controller, "A host is already connected. Join as a player.");
-    }
+    const claiming = op === "hostJoin";
+    if (claiming) {
+      check(
+        r.display && !!r.pairing && b.pair === r.pairing && !r.controller,
+        "Host QR expired. Scan the current QR on the TV.",
+      );
+    } else
+      check(
+        !r.display || !!r.controller,
+        "Wait for the host to connect, then scan the player QR.",
+      );
     const u = r.u;
     check(u.phase === "lobby", "Wait for the host to return to the lobby.");
-    check(u.players.length < games[u.game][4], "Room is full.");
+    const existing = claiming ? r.tokens.indexOf(b.key) : -1;
+    check(
+      existing >= 0 || u.players.length < games[u.game][4],
+      "Room is full.",
+    );
     check(
       typeof value === "string" && value.trim() && value.length <= 22,
       "Enter a name.",
     );
     check(
       !u.players.some(
-        (x) => x.name.toLowerCase() === value.trim().toLowerCase(),
+        (x, i) =>
+          i !== existing && x.name.toLowerCase() === value.trim().toLowerCase(),
       ),
       "Name taken. Try another.",
     );
-    const key = token();
-    r.tokens.push(key);
-    if (op === "hostJoin") {
+    const key = existing >= 0 ? b.key : token();
+    if (claiming) {
+      r.pairing = null;
+      r.inviteVersion++;
+      r.saver = false;
       r.controller = key;
       r.pending = null;
       r.screen++;
     }
-    u.players.push({ name: value.trim(), score: 0 });
-    r.private.push({});
+    if (existing >= 0) u.players[existing].name = value.trim();
+    else {
+      r.tokens.push(key);
+      u.players.push({ name: value.trim(), score: 0 });
+      r.private.push({});
+    }
     r.version++;
     return { code, key };
   }
@@ -896,8 +915,16 @@ async function party(req, b, authorizeHost) {
   r.last = Date.now();
   if (op === "qr") {
     check(host);
-    const url = origin(req) + "/room.html?join=" + code;
-    return { url, qr: await QR.toDataURL(url, { width: 400, margin: 4 }) };
+    const url =
+      origin(req) +
+      "/room.html?join=" +
+      code +
+      (r.pairing ? "#pair=" + r.pairing : "");
+    return {
+      url,
+      inviteVersion: r.inviteVersion,
+      qr: await QR.toDataURL(url, { width: 480, margin: 4 }),
+    };
   }
   const expired = r.u.end && Date.now() >= r.u.end;
   if (expired && op !== "lobby") {
@@ -905,9 +932,11 @@ async function party(req, b, authorizeHost) {
     r.version++;
     armClock(r);
   }
-  const remote = r.controller === key;
+  const remote = !!r.controller && r.controller === key;
+  if (r.display) check(op !== "control", "Use the host QR on the TV.");
   if (
     !host &&
+    !r.display &&
     (op === "control" ||
       (remote &&
         (hostActions.has(op) || ["login", "wake", "saver"].includes(op))))
@@ -931,6 +960,14 @@ async function party(req, b, authorizeHost) {
     r.version++;
   } else if (op === "release") {
     check(host || remote);
+    if (r.display) {
+      check(r.u.phase === "lobby", "Return to the lobby to change host.");
+      r.pairing = token();
+      r.inviteVersion++;
+      r.admin = false;
+      r.pending = req.socket?.remoteAddress || "local";
+      r.created = Date.now();
+    }
     r.controller = null;
     r.version++;
   } else if (op === "login") {
@@ -971,6 +1008,8 @@ async function party(req, b, authorizeHost) {
     admin: host || r.controller === key ? !!r.admin : undefined,
     controlling: (host && !r.display) || r.controller === key,
     displayOnly: host && r.display,
+    inviteVersion: r.inviteVersion,
+    needsHost: !!r.pairing,
     screen: r.screen,
     saver: !!r.saver,
     controller: r.tokens.indexOf(r.controller),

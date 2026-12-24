@@ -30,56 +30,55 @@ test("TV QR, two phones, sound quiz, reload and room reuse", async (t) => {
     ).status(),
     401,
   );
-  await tv.request.post(url + "/host", {
-    data: { action: "login", password: process.env.HOST_PASSWORD },
-  });
   await tv.click("#cards button:last-child");
   await tv.click("#host");
+  async function scan(selector, name) {
+    const src = await tv.locator(selector).getAttribute("src");
+    const image = Buffer.from(src.split(",")[1], "base64");
+    const { data, width, height } = require("pngjs").PNG.sync.read(image);
+    const link = require("jsqr")(
+      new Uint8ClampedArray(data),
+      width,
+      height,
+    ).data;
+    const phone = await browser.newPage({
+      viewport: { width: 360, height: 720 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    watch(phone);
+    await phone.goto(link);
+    await phone.fill("[name=nickname]", name);
+    await phone.click("#join .go");
+    await phone.waitForSelector(".personRow");
+    await phone.reload({ waitUntil: "domcontentloaded" });
+    await phone.waitForSelector(".personRow");
+    assert(await phone.evaluate(() => document.body.scrollWidth <= innerWidth));
+    return phone;
+  }
+  const controller = await scan(".hostPair img", "Ani");
+  controller.on("dialog", (d) => d.accept());
+  await controller.click("[data-op=admin]");
+  await controller.fill("#pin", "9999");
+  await controller.click("#login .primary");
+  await controller.waitForSelector("text=Incorrect admin PIN.");
+  await controller.fill("#pin", process.env.ADMIN_PIN);
+  await controller.click("#login .primary");
+  await controller.click("[data-op=fillBots]");
+  await controller.waitForSelector("text=2 joined");
+  await controller.click("[data-op=clearBots]");
+  await controller.waitForSelector("text=1 joined");
+  await controller.click("[data-op=logout]");
+  await controller.waitForSelector("[data-op=admin]");
 
-  await tv.click("[data-op=admin]");
-  await tv.fill("#pin", "9999");
-  await tv.click("#login .primary");
-  await tv.waitForSelector("text=Incorrect admin PIN.");
-  await tv.fill("#pin", process.env.ADMIN_PIN);
-  await tv.click("#login .primary");
-  await tv.click("[data-op=fillBots]");
-  await tv.waitForSelector("text=2 joined");
-  await tv.click("[data-op=clearBots]");
-  await tv.waitForSelector("text=0 joined");
-  await tv.click("[data-op=logout]");
-  await tv.waitForSelector("[data-op=admin]");
-  const image = await tv.locator("#room img").screenshot();
-  const { data, width, height } = require("pngjs").PNG.sync.read(image);
-  const join = require("jsqr")(new Uint8ClampedArray(data), width, height).data;
-  assert(join.startsWith(url + "/room.html?join="));
-  if (process.env.CAPTURE)
-    await tv.screenshot({ path: process.env.CAPTURE, fullPage: true });
-  const phones = await Promise.all(
-    ["Ani", "Binu"].map(async (name) => {
-      const phone = await browser.newPage({
-        viewport: { width: 360, height: 720 },
-        isMobile: true,
-        hasTouch: true,
-      });
-      watch(phone);
-      await phone.goto(join);
-      await phone.fill("[name=nickname]", name);
-      await phone.click("#join .go");
-      await phone.waitForSelector(".personRow");
-      await phone.reload({ waitUntil: "domcontentloaded" });
-      await phone.waitForSelector(".personRow");
-      assert(
-        await phone.evaluate(() => document.body.scrollWidth <= innerWidth),
-      );
-      return phone;
-    }),
-  );
-  tv.on("dialog", (d) => d.accept());
+  const guest = await scan(".split img", "Binu");
+  const phones = [controller, guest];
+  await controller.waitForSelector("[data-op=start]:enabled");
   if (process.env.TEST_SOUNDCLOUD) {
     await tv.waitForSelector("text=100 SoundCloud songs");
-    await tv.click("[data-op=start]");
-    await tv.click("[data-op=begin]");
-    await tv.click("[data-op=listen]");
+    await controller.click("[data-op=start]");
+    await controller.click("[data-op=begin]");
+    await controller.click("[data-op=listen]");
     await tv.waitForSelector("text=SoundCloud · Now playing", {
       timeout: 26000,
     });
@@ -88,18 +87,18 @@ test("TV QR, two phones, sound quiz, reload and room reuse", async (t) => {
       phones.map((p) => p.click(".options button:first-child")),
     );
     await tv.waitForSelector("a[href^='https://soundcloud.com/']");
-    await tv.click("[data-op=lobby]");
+    await controller.click("[data-op=lobby]");
   }
   await tv.click("[data-op=offline]");
   await tv.waitForSelector("text=6 offline instrumental clips");
-  await tv.click("[data-op=start]");
+  await controller.click("[data-op=start]");
   await phones[0].waitForSelector(".ruleSteps");
-  await tv.click("[data-op=begin]");
-  await tv.click("[data-op=listen]");
+  await controller.click("[data-op=begin]");
+  await controller.click("[data-op=listen]");
   await tv.waitForSelector("text=Now playing");
   await Promise.all(phones.map((p) => p.click(".options button:first-child")));
-  await tv.waitForSelector("text=Next round");
-  await tv.click("[data-op=lobby]");
+  await controller.waitForSelector("text=Next round");
+  await controller.click("[data-op=lobby]");
   await tv.waitForSelector("#songFiles", { state: "attached" });
   // Self-contained test tones exercise real HTML audio playback, without network streaming.
   const pcm = Buffer.alloc(44 + 8000 * 12, 128);
@@ -126,34 +125,29 @@ test("TV QR, two phones, sound quiz, reload and room reuse", async (t) => {
     })),
   );
   await tv.waitForSelector("text=4 local songs");
-  await tv.click("[data-op=start]");
-  await tv.click("[data-op=begin]");
-  await tv.click("[data-op=listen]");
+  await controller.click("[data-op=start]");
+  await controller.click("[data-op=begin]");
+  await controller.click("[data-op=listen]");
   await tv.waitForSelector("text=Now playing");
   for (const p of phones) {
     await p.waitForSelector(".options button");
     assert.equal(await p.locator(".options button").count(), 4);
   }
   await tv.waitForSelector("text=Clip complete", { timeout: 12500 });
-  await tv.click("[data-op=replay]");
+  await controller.click("[data-op=replay]");
   await tv.waitForSelector("text=Now playing");
   await Promise.all(phones.map((p) => p.click(".options button:first-child")));
-  await tv.waitForSelector("text=Next round");
+  await controller.waitForSelector("text=Next round");
 
-  await tv.click("[data-op=lobby]");
-  await tv.selectOption("#switch", "9");
+  await controller.click("[data-op=lobby]");
+  await controller.selectOption("#switch", "9");
   await tv.waitForSelector('h1:text("BINGO!")');
-  await tv.click("[data-op=start]");
-  await tv.click("[data-op=begin]");
+  await controller.click("[data-op=start]");
+  await controller.click("[data-op=begin]");
   for (const p of phones)
     await p.waitForSelector(".board .mark", { timeout: 8500 });
   await tv.locator(".panel p").filter({ hasText: /[0-9]/ }).first().waitFor();
-  await tv.click("[data-op=lobby]");
-  const [controller, guest] = phones;
-  await tv.waitForSelector("#switch");
-  await controller.click("[data-op=control]");
-  await controller.fill("#hostLogin input", process.env.HOST_PASSWORD);
-  await controller.click("#hostLogin .primary");
+  await controller.click("[data-op=lobby]");
   await controller.waitForSelector("[data-op=start]");
   assert.equal(await guest.locator("[data-op=start]").count(), 0);
   await controller.selectOption("#switch", "2");
@@ -166,7 +160,7 @@ test("TV QR, two phones, sound quiz, reload and room reuse", async (t) => {
   await tv.waitForSelector("text=hit the right note");
   await controller.click("[data-op=hold]");
   await tv.waitForSelector("#timer", { state: "detached" });
-  controller.on("dialog", (d) => d.accept());
+
   await controller.click("[data-op=lobby]");
   await controller.waitForSelector("[data-op=release]");
   if (process.env.CAPTURE) {
@@ -174,13 +168,18 @@ test("TV QR, two phones, sound quiz, reload and room reuse", async (t) => {
       path: process.env.CAPTURE + "-phone.png",
       fullPage: true,
     });
-    await tv.waitForSelector("[data-op=release]");
+
     await tv.screenshot({
       path: process.env.CAPTURE + "-tv.png",
       fullPage: true,
     });
   }
   await controller.click("[data-op=release]");
-  await controller.waitForSelector("[data-op=control]");
+  await tv.waitForSelector(".hostPair img");
+  await guest.goto(await tv.evaluate(() => invite.url));
+  await guest.fill("[name=nickname]", "Binu");
+  await guest.click("#hostJoin");
+  await guest.waitForSelector("#switch");
+  await guest.waitForSelector("text=2 joined");
   assert.deepEqual(errors, []);
 });

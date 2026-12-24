@@ -13,6 +13,7 @@ test("Shared host login, persistent visibility and live room menus", async (t) =
   await require("events").once(server, "listening");
   t.after(() => server.close());
   const url = "http://127.0.0.1:" + server.address().port;
+  process.env.SHARE_ORIGIN = url;
   const browser = await require("playwright").chromium.launch();
   t.after(() => browser.close());
   const context = await browser.newContext({
@@ -37,7 +38,12 @@ test("Shared host login, persistent visibility and live room menus", async (t) =
   const tv = await p.context().newPage();
   tv.setDefaultTimeout(9000);
   await tv.goto(url + "/room.html?host=0");
-  await tv.waitForSelector("#switch");
+  await tv.waitForSelector(".hostPair img");
+  const controller = await browser.newPage();
+  await controller.goto(await tv.evaluate(() => invite.url));
+  await controller.fill("[name=nickname]", "Host");
+  await controller.click("#hostJoin");
+  await controller.waitForSelector("#switch");
   await p.click("#none");
   await p.click("#reset");
   assert.equal(await p.locator("#choices :checked").count(), 12);
@@ -56,9 +62,14 @@ test("Shared host login, persistent visibility and live room menus", async (t) =
     await p.screenshot({ path: process.env.ADMIN_CAPTURE + "-phone.png" });
   await p.click("#save");
   await p.waitForSelector("text=Saved.");
-  await tv.waitForSelector("#switch option[value='1']", { state: "detached" });
-  assert.equal(await tv.locator("#switch option[value='9']").count(), 1);
-  await tv.selectOption("#switch", "9");
+  await controller.waitForSelector("#switch option[value='1']", {
+    state: "detached",
+  });
+  assert.equal(
+    await controller.locator("#switch option[value='9']").count(),
+    1,
+  );
+  await controller.selectOption("#switch", "9");
   await tv.waitForSelector('h1:text("BINGO!")');
   assert.equal(
     (await post("/party", { op: "create", value: 0 })).status(),

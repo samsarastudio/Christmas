@@ -302,6 +302,8 @@ const server = http.createServer(async (req, res) => {
     res.end();
     return;
   }
+  if (["html", "js", "css"].includes(file.split(".").pop()))
+    res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Content-Type", type);
   fs.createReadStream("public/" + file).pipe(res);
 });

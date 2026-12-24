@@ -3,7 +3,7 @@ const test = require("node:test"),
 process.env.DATA_DIR = require("fs").mkdtempSync(
   require("path").join(require("os").tmpdir(), "tv-room-"),
 );
-process.env.HOST_PASSWORD = require("crypto").randomUUID();
+delete process.env.HOST_PASSWORD;
 const { server } = require("./server");
 test("TV without credentials, phone host QR, screensaver, full screen and wake", async (t) => {
   server.listen(0, "127.0.0.1");
@@ -35,10 +35,17 @@ test("TV without credentials, phone host QR, screensaver, full screen and wake",
   const link = require("jsqr")(new Uint8ClampedArray(data), width, height).data;
   const code = new URL(link).searchParams.get("join");
   assert(code);
+  const pair = new URLSearchParams(new URL(link).hash.slice(1)).get("pair");
+  assert(pair);
+  assert.equal(await tv.locator(".code").count(), 0);
   assert.equal(await tv.locator("#hostLogin").count(), 0);
   const post = (data) =>
     tv.request.post(url + "/party", { data: { code, ...data } });
-  assert.equal((await post({ op: "hostJoin", value: "Guest" })).status(), 401);
+  assert.equal((await post({ op: "hostJoin", value: "Guest" })).status(), 400);
+  assert.equal(
+    (await post({ op: "join", value: "Early guest" })).status(),
+    400,
+  );
   const key = await tv.evaluate(() =>
     localStorage.getItem(
       "party-tv" + new URL(location.href).searchParams.get("tv"),
@@ -65,15 +72,36 @@ test("TV without credentials, phone host QR, screensaver, full screen and wake",
   await phone.goto(link);
   await phone.fill("[name=nickname]", "Anu");
   await phone.click("#hostJoin");
-  await phone.fill("#hostLogin input", process.env.HOST_PASSWORD);
-  await phone.click("#hostLogin .primary");
+  assert.equal(await phone.locator("#hostLogin").count(), 0);
   await phone.waitForSelector("#switch");
   await tv.waitForSelector("#saver", { state: "hidden" });
   await tv.waitForSelector("text=Anu controls the TV");
-  await guest.goto(link);
+  const image = require("pngjs").PNG.sync.read(
+    await tv.locator("#room .split img").screenshot(),
+  );
+  const playerLink = require("jsqr")(
+    new Uint8ClampedArray(image.data),
+    image.width,
+    image.height,
+  ).data;
+  assert.equal(playerLink, url + "/room.html?join=" + code);
+  assert.equal(
+    (await post({ op: "hostJoin", value: "Second host", pair })).status(),
+    400,
+  );
+  await guest.goto(playerLink);
+  assert.equal(await guest.locator("#hostJoin").count(), 0);
   await guest.fill("[name=nickname]", "Biju");
   await guest.click("#join .go");
   await guest.waitForSelector(".personRow");
+  await phone.waitForSelector("[data-op=start]:enabled");
+  const guestKey = await guest.evaluate(() =>
+    localStorage.getItem(
+      "party-phone" + new URL(location.href).searchParams.get("join"),
+    ),
+  );
+  assert.equal((await post({ op: "control", key: guestKey })).status(), 400);
+  await phone.reload();
   await phone.waitForSelector("[data-op=start]:enabled");
   await phone.click("[data-op=saver]");
   await tv.waitForSelector("#saver");

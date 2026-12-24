@@ -8,7 +8,12 @@ const esc = (s) =>
         c
       ],
   );
+// A new host link may differ from an open player URL only in its fragment.
+window.addEventListener("hashchange", () => {
+  if (location.hash.startsWith("#pair=")) location.reload();
+});
 const args = new URLSearchParams(location.search);
+let pair = new URLSearchParams(location.hash.slice(1)).get("pair");
 let code = args.get("join") || args.get("tv"),
   tv = args.has("tv"),
   key,
@@ -32,7 +37,8 @@ async function request(op, value) {
       op,
       value,
       code,
-      key,
+      key: op === "hostJoin" ? localStorage.getItem(storeKey()) : key,
+      pair: op === "hostJoin" ? pair : undefined,
       stage: state?.stage,
       version: state?.version,
     }),
@@ -44,6 +50,7 @@ async function request(op, value) {
 }
 function save(result) {
   ({ key, code } = result);
+  pair = null;
   localStorage.setItem(storeKey(), key);
   history.replaceState(
     null,
@@ -56,8 +63,17 @@ function joinForm() {
   root.innerHTML =
     '<div class="panel joinBox">' +
     ornament("mobile") +
-    '<h1>Join game night</h1><form id="join"><input aria-label="Room code" name="code" placeholder="6-digit room code" inputmode="numeric" pattern="[0-9]{6}" required maxlength="6"><input aria-label="Your name" name="nickname" placeholder="Your name" maxlength="22" required><button type="submit" class="go">Join room</button><button type="submit" id="hostJoin">Join as host</button><p>Hosts sign in here with the Secret Santa password.</p></form></div>';
-  $("#join").elements.code.value = code || "";
+    (pair
+      ? "<h1>Host game night</h1><p>Enter your name to control the TV. The player QR will appear once you connect.</p>"
+      : "<h1>Join game night</h1>") +
+    '<form id="join">' +
+    (pair
+      ? ""
+      : '<input aria-label="Room code" name="code" placeholder="6-digit room code" inputmode="numeric" pattern="[0-9]{6}" required maxlength="6">') +
+    '<input aria-label="Your name" name="nickname" placeholder="Your name" maxlength="22" required><button type="submit" class="go" ' +
+    (pair ? 'id="hostJoin">Connect as host' : " >Join room") +
+    "</button></form></div>";
+  if (!pair) $("#join").elements.code.value = code || "";
 }
 function errorPage(message) {
   tvScreen.stop();
@@ -73,13 +89,8 @@ async function init() {
       tv = true;
       const game = Number(args.get("host"));
       history.replaceState(null, "", "/room.html");
-      save(
-        await request(
-          (await hostSession("status")) ? "create" : "display",
-          game,
-        ),
-      );
-    } else key = localStorage.getItem(storeKey());
+      save(await request("display", game));
+    } else if (!pair || tv) key = localStorage.getItem(storeKey());
     if (!key) {
       if (tv) return errorPage("Open this room on the original TV.");
       return joinForm();
@@ -116,6 +127,10 @@ async function send(op, value) {
       return;
     }
     if (next.same || stopped) return;
+    if (tv && next.inviteVersion !== invite.inviteVersion) {
+      invite = await request("qr");
+      if (invite.inviteVersion !== next.inviteVersion) return;
+    }
     const changed = next.stage !== state?.stage;
     const updateOnly =
       !changed &&
@@ -230,10 +245,6 @@ const ornament = (kind) =>
   '<span aria-hidden="true" class="ornament ' + kind + '"></span>';
 function pairing() {
   const s = state;
-  if (!tv && !s.controlling)
-    return (
-      '<div class="pair">' + btn("Host from this phone", "control") + "</div>"
-    );
   if (s.controller >= 0)
     return (
       '<div class="pair">' +
@@ -241,14 +252,10 @@ function pairing() {
       "<b>" +
       name(s.controller) +
       " controls the TV</b>" +
-      (s.controlling ? btn("Disconnect", "release") : "") +
+      (s.controlling ? btn("Change host", "release") : "") +
       "</div>"
     );
-  return (
-    '<div class="pair">' +
-    ornament("mobile") +
-    "<span>Scan the QR and choose <b>Join as host</b> on your phone.</span></div>"
-  );
+  return hint("Waiting for the next host to scan the TV.");
 }
 function musicSettings() {
   const source = state.localCount
@@ -275,6 +282,12 @@ function musicSettings() {
   );
 }
 function lobby() {
+  if (tv && state.needsHost)
+    return (
+      '<div class="panel hostPair"><h2>Scan to host</h2><p>Host only · Scan with your phone and enter your name.</p><img alt="Host pairing QR" src="' +
+      invite.qr +
+      '"><p>The player QR will appear after you connect.</p></div>'
+    );
   const { players, game } = state,
     [title, min, type, rules, max] = games[game];
   const available = state.visible.includes(game);
@@ -772,7 +785,9 @@ function render() {
     esc(games[g][0]) +
     '</h1><div class="tag">' +
     (tv
-      ? "Room " + esc(code)
+      ? s.needsHost
+        ? "Waiting for host"
+        : "Room " + esc(code)
       : name(s.id) + " · " + s.players[s.id].score + " pts") +
     (lobbyOpen || s.phase === "rules" ? "" : " · Round " + s.round) +
     "</div>" +
@@ -824,14 +839,13 @@ root.onclick = async (e) => {
   const b = e.target.closest("[data-op]");
   if (!b || (busy && busy !== "poll")) return;
   let { op, v } = b.dataset;
-  if (op === "control") {
-    try {
-      if (await hostLogin()) send("control");
-    } catch (e) {
-      notice(e.message);
-    }
+  if (
+    op === "release" &&
+    !confirm(
+      "Hand over the host controls? A new host QR will appear on the TV.",
+    )
+  )
     return;
-  }
   if (op === "admin") {
     $("#loginError").textContent = "";
     $("#admin").showModal();
@@ -870,14 +884,8 @@ root.onsubmit = async (e) => {
   const form = e.target,
     values = Array.from(form.querySelectorAll("input"), (x) => x.value.trim());
   if (form.id === "join") {
-    code = values[0];
-    const hosting = e.submitter?.id === "hostJoin";
-    try {
-      if (hosting && !(await hostLogin())) return;
-      await send(hosting ? "hostJoin" : "join", values[1]);
-    } catch (err) {
-      notice(err.message);
-    }
+    if (!pair) code = form.elements.code.value;
+    await send(pair ? "hostJoin" : "join", form.elements.nickname.value.trim());
     return;
   }
   send("answer", form.id === "guess" ? values[0] : values);

@@ -6,7 +6,7 @@ Run `npm ci` and `npm start` with Node 20+ and open http://localhost:3186. The h
 
 ## Host access
 
-Choose Host login to create or manage groups. The host password covers every group on this server and TV game hosting. The separate bot admin PIN still applies. Host sessions expire after eight hours or server restart. Sign out on shared devices. Personal guest links need no password. Host links also require login.
+Choose Host login to create or manage groups. The host password covers Secret Santa groups and game visibility settings. The separate bot admin PIN still applies. Host sessions expire after eight hours or server restart. Sign out on shared devices. Personal guest links need no password. Host links also require login.
 
 The configured local server reads the salted password hash from DATA_DIR/host-hash. On a fresh deployment, set HOST_PASSWORD from a secret store before starting the server or supply the private hash file in the data volume. Host access stays disabled without a credential. For local testing, sign in via localhost on the host computer. Use HTTPS for remote hosting.
 
@@ -35,7 +35,7 @@ For local Wi-Fi testing, open the computer's LAN address on port 3186. To genera
 
 ## Christmas games
 
-Run npm ci and npm start. Open /games.html on a TV or a laptop connected to the TV. Choose a game and select Open on TV. Scan the QR code on a phone, enter a name and choose Join as host. Sign in with the Secret Santa password on the phone. Guests use the same QR and choose Join room. An existing player can also choose Host from this phone in the lobby. The TV is a shared display and does not count as a player. A new authenticated controller replaces the previous one. Disconnect releases control. Return to the lobby to change games or players. Changing games resets scores. Unclaimed displays expire after 30 minutes.
+Run npm ci and npm start. Open /games.html on a TV or a laptop connected to the TV. Choose a game and select Open on TV. Scan the first QR on the host phone, enter a name and tap Connect as host. No room password is required. The first successful claim consumes the host link. The TV then shows a different QR and the six-digit code for players. The host also plays. Choose Change host from the host phone in the lobby to display a fresh pairing code. Existing players can scan it without losing their scores. Unclaimed displays expire after 30 minutes.
 
 Choose Full screen on the TV. The screensaver starts after 60 seconds of lobby inactivity or on demand from the TV or host phone. Click the TV, press Enter, choose Show game on TV on the phone or use a host action to return. Timed games never trigger the screensaver. The default is a [Cosy Cotswolds Christmas Fireplace on YouTube](https://www.youtube.com/watch?v=JPLIFfltJcM). The local Kerala fireplace appears while loading and if playback fails. The TV source menu also accepts a local video for the current tab.
 
