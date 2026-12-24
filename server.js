@@ -60,9 +60,16 @@ function setPhoto(group, member, value) {
   group.photoVersion = (group.photoVersion || 0) + 1;
 }
 const { requireHost, hostSession } = require("./host-auth");
+const settings = require("./game-settings");
 function api(b, req) {
   let { action, code, token } = b,
     e;
+  if (action === "visibleGames") return { visible: settings.visible };
+  if (action === "saveGames") {
+    requireHost(req);
+    settings.save(b.visible, b.previous);
+    return { visible: settings.visible };
+  }
   if (action === "groups") {
     requireHost(req);
     return {
@@ -241,7 +248,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader(
     "Content-Security-Policy",
     (req.url.split("?")[0] === "/room.html"
-      ? "script-src 'self' https://w.soundcloud.com; frame-src https://w.soundcloud.com; media-src 'self' blob:; "
+      ? "script-src 'self' https://w.soundcloud.com https://www.youtube.com; frame-src https://w.soundcloud.com https://www.youtube.com; media-src 'self' blob:; "
       : "") +
       "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
   );

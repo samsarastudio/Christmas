@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Game visibility • MerryPost</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/games.css" />
+    <link rel="stylesheet" href="/admin.css" />
+    <script defer src="/host.js"></script>
+    <script defer src="/catalog.js"></script>
+    <script defer src="/admin.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/">MerryPost</a>
+      <nav>
+        <a class="games-link" href="/games.html">← Games</a
+        ><button id="logout" hidden>Sign out</button>
+      </nav>
+    </header>
+    <div class="library" role="main">
+      <h1>Game <em>visibility</em></h1>
+      <p id="intro">
+        Use your Secret Santa host login to manage the games everyone sees.
+      </p>
+      <div id="access">
+        <button class="primary" id="login">Host login</button>
+        <p id="error" role="alert"></p>
+      </div>
+      <form id="editor" hidden>
+        <div class="bar">
+          <strong id="count"></strong
+          ><button type="button" id="all">Show all</button
+          ><button type="button" id="none">Hide all</button>
+        </div>
+        <div id="choices"></div>
+        <div class="bar save">
+          <span id="notice" role="status" aria-live="polite"></span
+          ><button type="button" id="reset">Undo</button
+          ><button class="primary" id="save" disabled>Save changes</button>
+        </div>
+      </form>
+    </div>
+  </body>
+</html>

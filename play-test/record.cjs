@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/s
 process.env.HOST_PASSWORD=require('crypto').randomUUID();
 const {server}=require('../server'),games=require('../public/catalog');
 const wait=t=>new Promise(r=>setTimeout(r,t)),dir=__dirname+'/';
-const words=fs.readFileSync('bots.js','utf8').split('const words = [')[1].split('];')[0].match(/"[a-zA-Z ]+"/g).map(w=>JSON.parse(w).split(' '));
+const {wordAnswers}=require("../bots");
 const names=['Anu','Binu','Meera','Arjun','Nila'];
 let browser,url;
 const op=x=>'[data-op="'+x+'"]',click=(p,x)=>p.locator(op(x)).first().click(),ready=(p,x)=>p.waitForSelector(x),text=(p,x)=>p.locator(x).first().innerText();
@@ -23,8 +23,8 @@ async function run(g){
  }
  const tv=await page(1280);
  try{
-  await tv.goto(url+'/games.html');await tv.locator('#cards button').nth(g).click();await tv.click('#host');
-  await tv.fill('#hostLogin input',process.env.HOST_PASSWORD);await tv.click('#hostLogin .primary');
+  await tv.request.post(url+'/host',{data:{action:'login',password:process.env.HOST_PASSWORD}});await tv.goto(url+'/games.html');await tv.locator('#cards button').nth(g).click();await tv.click('#host');
+
   const png=PNG.sync.read(await tv.locator('#room img').screenshot()),link=qr(png.data,png.width,png.height).data;
   assert(link.startsWith(url+'/room.html?join='));
   if(g===11){await click(tv,'offline');await ready(tv,'text=6 offline instrumental clips');}
@@ -33,7 +33,7 @@ async function run(g){
    const p=await page(420);phones.push(p);await p.goto(link);await ready(p,'#join');
    if(i===0&&g===0){t0=Date.now();await wait(800);await p.locator('[name=nickname]').pressSequentially(names[i],{delay:145});await wait(450)}
    else await p.fill('[name=nickname]',names[i]);
-   await p.click('#join button');await ready(p,'.personRow');
+   await p.click('#join .go');await ready(p,'.personRow');
   }
   await ready(tv,op('start')+':enabled');
   if(!t0)t0=Date.now();
@@ -113,7 +113,7 @@ async function run(g){
     }break;
    }
    case 8:{
-    const letter=await text(tv,'.hero');const row=words.find(w=>w[0][0]===letter);assert(row);
+    const letter=await text(tv,'.hero');const row=wordAnswers(letter,await tv.evaluate(()=>state.fields));assert(row);
     await Promise.all(phones.map(async p=>{
      await ready(p,'#words');await wait(650);
      for(let i=0;i<4;i++)await p.locator('#words input').nth(i).pressSequentially(row[i],{delay:100});

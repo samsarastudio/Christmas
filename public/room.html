@@ -11,13 +11,31 @@
     <script defer src="/rules.js"></script>
     <script defer src="/music.js"></script>
     <script defer src="/host.js"></script>
+    <script defer src="/tv.js"></script>
     <script defer src="/room.js"></script>
   </head>
   <body>
     <header>
-      <a href="/games.html" class="brand">MerryPost</a
-      ><a class="games-link" href="/games.html">All games</a>
+      <a href="/games.html" class="brand">MerryPost</a>
+      <div class="tvLinks">
+        <select id="saverSource" aria-label="Screensaver source" hidden>
+          <option value="youtube">YouTube fireplace</option>
+          <option value="scene">Kerala fireplace</option>
+          <option value="local">Choose video…</option></select
+        ><input id="localVideo" type="file" accept="video/*" hidden /><button
+          id="showSaver"
+          hidden
+        >
+          Screensaver</button
+        ><button id="fullscreen" hidden>Full screen</button
+        ><a class="games-link" href="/games.html">All games</a>
+      </div>
     </header>
+    <div id="saver" role="button" aria-label="Show game" tabindex="0" hidden>
+      <div class="youtube" hidden></div>
+      <video hidden muted playsinline loop preload="none"></video>
+      <div class="wakeLabel">Click to show game</div>
+    </div>
     <div id="deck" hidden>
       <div class="musicIcon" aria-hidden="true">♫</div>
       <div class="nowPlaying">

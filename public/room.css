@@ -745,3 +745,136 @@ body:has(#deck:not([hidden])) #room .choice {
     padding: 14px;
   }
 }
+#room .story {
+  margin: 0 auto 14px;
+  padding: 12px 18px;
+  max-width: 58ch;
+  border-radius: 16px;
+  background: #124d40;
+  color: #fff4cd;
+  font: clamp(17px, 1.65vw, 23px)/1.36 Fraunces;
+}
+#room .board .targetCell {
+  box-shadow: inset 0 0 0 3px #cf8515;
+}
+.tvLinks {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tvLinks button,
+.tvLinks select {
+  color: #fff6dc;
+  padding: 9px 14px;
+  border: 1px solid #ffdd9980;
+  border-radius: 24px;
+  background: #073d37;
+}
+.tvLinks [hidden],
+#saver[hidden],
+#saver [hidden] {
+  display: none !important;
+}
+#saver {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  isolation: isolate;
+  overflow: hidden;
+  background: #201710 url(fireplace.png) center/cover;
+  cursor: pointer;
+  outline: 0;
+}
+#saver::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 24% 29% at 50% 69%,
+    #ffd36dcc,
+    #ff762d33 54%,
+    transparent
+  );
+  mix-blend-mode: screen;
+  animation: embers 2.1s infinite alternate;
+}
+@keyframes embers {
+  0%,
+  59%,
+  92% {
+    opacity: 0.18;
+  }
+  25%,
+  61%,
+  100% {
+    opacity: 0.7;
+  }
+  49%,
+  69% {
+    opacity: 0.42;
+  }
+  56%,
+  88% {
+    opacity: 0.82;
+  }
+}
+#saver video,
+#saver .youtube,
+#saver iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  border: none;
+}
+.wakeLabel {
+  position: absolute;
+  bottom: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #10231ddb;
+  color: #fff7da;
+  border-radius: 32px;
+  padding: 10px 22px;
+  animation: fadeHint 5s forwards;
+}
+@keyframes fadeHint {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+body:has(#saver:not([hidden])) {
+  overflow: hidden;
+}
+#room #hostJoin {
+  color: white;
+  background: #155443;
+}
+@media (max-width: 800px) {
+  header:has(#fullscreen:not([hidden])) {
+    height: auto;
+    padding-block: 8px;
+    flex-wrap: wrap;
+  }
+  .tvLinks {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tvLinks select,
+  .tvLinks button {
+    font-size: 13px;
+    padding: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #saver::before {
+    animation: none;
+    opacity: 0.18;
+  }
+}

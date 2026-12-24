@@ -30,6 +30,9 @@
         >MerryPost</a
       >
       <nav>
+        <a class="games-link" href="/admin.html"
+          ><i data-lucide="settings"></i>Admin</a
+        >
         <a href="/" class="games-link"
           ><i data-lucide="arrow-left"></i> Secret Santa</a
         >
@@ -43,14 +46,17 @@
       </p>
       <div class="toolbar">
         <a class="games-link" href="/room.html">Join room</a>
-        <h2 aria-live="polite">12 games</h2>
+        <h2 aria-live="polite">Loading…</h2>
         <label
           ><i data-lucide="users"></i
           ><select aria-label="Group size"></select
         ></label>
-        <button id="random"><i data-lucide="shuffle"></i>Surprise me</button>
+        <button id="random" disabled>
+          <i data-lucide="shuffle"></i>Surprise me
+        </button>
       </div>
       <div id="cards"></div>
+      <p id="empty" role="status" hidden></p>
     </div>
     <dialog aria-labelledby="title">
       <button class="close" aria-label="Close"><i data-lucide="x"></i></button>
@@ -60,11 +66,11 @@
       <p id="rules"></p>
       <hr />
       <p>
-        Open a room on the big screen. Everyone joins by scanning the QR code on
-        their phone.
+        Scan the TV code and choose Join as host on your phone. Everyone else
+        can scan the same code to play.
       </p>
       <a id="host" class="primary"
-        ><span class="ornament television" aria-hidden="true"></span> Host on
+        ><span class="ornament television" aria-hidden="true"></span> Open on
         TV</a
       >
     </dialog>

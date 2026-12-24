@@ -52,14 +52,14 @@ const games = [
     "ONNU!",
     2,
     "Cards",
-    "Match the colour or symbol. Call ONNU! when you have one card left and race to empty your hand.",
+    "Match the colour or number. Call ONNU! when you have one card left and race to empty your hand.",
     20,
   ],
   [
     "Peru, Sthalam, Jeevi, Sadhanam",
     2,
     "Word race",
-    "Find a name, place, animal and object that all start with the same letter before time runs out.",
+    "Race to find four words starting with one letter. The categories change each round.",
     20,
   ],
   [

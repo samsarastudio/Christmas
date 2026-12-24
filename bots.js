@@ -54,6 +54,24 @@ const words = [
   "Tom Thrissur Tiger Table",
   "Vijay Varkala Vulture Violin",
 ];
+const examples = {
+  Food: "Apple Banana Cake Dosa Grapes Honey Jam Kiwi Lemon Mango Noodles Puttu Rice Samosa Toast Vada".split(
+    " ",
+  ),
+  Job: "Artist Baker Chef Driver Gardener Hairdresser Judge Keeper Lawyer Mechanic Nurse Pilot Reporter Singer Teacher Vet".split(
+    " ",
+  ),
+  Action:
+    "Ask Bake Clap Dance Grab Hop Jump Kick Laugh March Nod Paint Run Swim Talk Visit".split(
+      " ",
+    ),
+};
+function wordAnswers(prompt, fields) {
+  const index = words.findIndex((x) => x.startsWith(prompt));
+  const [Name, Place, Animal, Thing] = words[index].split(" ");
+  const base = { Name, Place, Animal, Thing };
+  return fields.map((field) => base[field] || examples[field][index]);
+}
 const choose = (arr) => arr[randomInt(arr.length)];
 const sketches = {
   boat: [
@@ -139,8 +157,7 @@ function move(r, i) {
     ];
   if (phase === "draw") return ["answer", sketch(p.task)];
   if (phase === "guess") return ["answer", guess(p.task)];
-  if (phase === "words")
-    return ["answer", words.find((x) => x.startsWith(prompt)).split(" ")];
+  if (phase === "words") return ["answer", wordAnswers(prompt, r.u.fields)];
 }
 // One scheduler per room. Poll frequency and player count never accelerate turns.
 function schedule(r) {
@@ -149,9 +166,16 @@ function schedule(r) {
   r.botStage = u.stage;
   r.queue = [];
   if (
-    ["lobby","rules","loading", "result", "review", "listen", "defend", "clue"].includes(
-      u.phase,
-    ) ||
+    [
+      "lobby",
+      "rules",
+      "loading",
+      "result",
+      "review",
+      "listen",
+      "defend",
+      "clue",
+    ].includes(u.phase) ||
     u.game === 9
   )
     return;
@@ -178,4 +202,4 @@ function tick(r, act) {
     schedule(r);
   }
 }
-module.exports = { login, nextName, schedule, tick };
+module.exports = { wordAnswers, login, nextName, schedule, tick };

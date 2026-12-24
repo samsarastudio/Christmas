@@ -316,3 +316,18 @@ header .games-link {
       0 1px 16px #001d19;
   }
 }
+@media (max-width: 500px) {
+  header .games-link {
+    font-size: 13px;
+  }
+  header nav {
+    gap: 10px;
+  }
+  header .brand {
+    font-size: 20px;
+    gap: 4px;
+  }
+  header .brand svg {
+    width: 28px;
+  }
+}

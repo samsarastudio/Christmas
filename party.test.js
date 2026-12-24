@@ -1,3 +1,6 @@
+process.env.DATA_DIR = require("node:fs").mkdtempSync(
+  require("node:path").join(require("node:os").tmpdir(), "merry-decks-"),
+);
 const test = require("node:test"),
   assert = require("node:assert/strict");
 const party = require("./party"),
@@ -136,3 +139,57 @@ games.forEach(([title, min], g) =>
     assert.equal(room.state.players.length, n - 1);
   }),
 );
+const decks = require("./scenarios");
+const { wordAnswers } = require("./bots");
+
+for (const [key, items] of Object.entries(decks)) {
+  const g = Number(key);
+  test("Full scenario cycle · " + games[g][0], async () => {
+    assert(items.length > 100);
+    const room = await create(g, g === 6 ? 7 : games[g][1]);
+    const seen = new Set();
+    const total = Math.ceil(items.length / (g === 6 ? 7 : 1));
+    for (let j = 0; j <= total; j++) {
+      if (j) {
+        await room.move(-1, "lobby");
+        if (j === 2) {
+          await room.move(-1, "game", g === 9 ? 4 : 9);
+          await room.move(-1, "game", g);
+        }
+        await room.move(-1, "start");
+        await room.move(-1, "begin");
+      }
+      const s = room.state;
+      assert.equal(s.scenarioCount, items.length);
+      let keys;
+      if (g === 0 || g === 10) keys = [s.story];
+      if (g === 1) keys = [(await room.move(s.actor)).me.secret];
+      if (g === 2 || g === 4 || g === 5) keys = [s.prompt];
+      if (g === 3)
+        keys = [
+          [...new Set((await room.all()).map((p) => p.me.secret))]
+            .sort()
+            .join("|"),
+        ];
+      if (g === 4) assert.equal(new Set(s.options).size, 4);
+      if (g === 6) keys = (await room.all()).map((p) => p.me.task);
+      if (g === 7 || g === 9) keys = [JSON.stringify(s.bonus)];
+      if (g === 8) {
+        keys = [s.prompt + s.fields.join()];
+        assert.equal(new Set(s.fields).size, 4);
+        assert(
+          wordAnswers(s.prompt, s.fields).every((w) => w.startsWith(s.prompt)),
+        );
+      }
+      assert.equal(new Set(keys).size, keys.length);
+      for (const x of keys) {
+        assert(x);
+        if (seen.size < items.length) {
+          assert(!seen.has(x), x);
+          seen.add(x);
+        }
+      }
+    }
+    assert.equal(seen.size, items.length);
+  });
+}

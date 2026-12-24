@@ -1,5 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+process.env.DATA_DIR = require("node:fs").mkdtempSync(
+  require("node:path").join(require("node:os").tmpdir(), "merry-room-"),
+);
 process.env.ADMIN_PIN = "0019";
 process.env.HOST_PASSWORD = "demo-host-only";
 const { server } = require("./server");
@@ -27,10 +30,12 @@ test("TV QR, two phones, sound quiz, reload and room reuse", async (t) => {
     ).status(),
     401,
   );
+  await tv.request.post(url + "/host", {
+    data: { action: "login", password: process.env.HOST_PASSWORD },
+  });
   await tv.click("#cards button:last-child");
   await tv.click("#host");
-  await tv.fill("#hostLogin input", process.env.HOST_PASSWORD);
-  await tv.click("#hostLogin .primary");
+
   await tv.click("[data-op=admin]");
   await tv.fill("#pin", "9999");
   await tv.click("#login .primary");
@@ -59,7 +64,7 @@ test("TV QR, two phones, sound quiz, reload and room reuse", async (t) => {
       watch(phone);
       await phone.goto(join);
       await phone.fill("[name=nickname]", name);
-      await phone.click("#join button");
+      await phone.click("#join .go");
       await phone.waitForSelector(".personRow");
       await phone.reload({ waitUntil: "domcontentloaded" });
       await phone.waitForSelector(".personRow");
@@ -142,7 +147,7 @@ test("TV QR, two phones, sound quiz, reload and room reuse", async (t) => {
   await tv.click("[data-op=begin]");
   for (const p of phones)
     await p.waitForSelector(".board .mark", { timeout: 8500 });
-  await tv.locator(".panel p").filter({hasText:/[0-9]/}).first().waitFor();
+  await tv.locator(".panel p").filter({ hasText: /[0-9]/ }).first().waitFor();
   await tv.click("[data-op=lobby]");
   const [controller, guest] = phones;
   await tv.waitForSelector("#switch");

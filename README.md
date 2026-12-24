@@ -35,11 +35,19 @@ For local Wi-Fi testing, open the computer's LAN address on port 3186. To genera
 
 ## Christmas games
 
-Run npm ci and npm start. Open /games.html on a TV or a laptop connected to the TV. Choose Host on TV. Scan the room QR with a phone camera or open /room.html and enter the six-digit code. Join before the host starts. The TV is a shared display and does not count as a player. On a joined phone, tap Host from this phone and sign in with the existing host password. That player keeps their private game controls and can also run the room. A new host phone replaces the previous one. Disconnect releases control. TV controls remain available as a fallback. Return to the lobby to change games or players. Changing games resets scores.
+Run npm ci and npm start. Open /games.html on a TV or a laptop connected to the TV. Choose a game and select Open on TV. Scan the QR code on a phone, enter a name and choose Join as host. Sign in with the Secret Santa password on the phone. Guests use the same QR and choose Join room. An existing player can also choose Host from this phone in the lobby. The TV is a shared display and does not count as a player. A new authenticated controller replaces the previous one. Disconnect releases control. Return to the lobby to change games or players. Changing games resets scores. Unclaimed displays expire after 30 minutes.
+
+Choose Full screen on the TV. The screensaver starts after 60 seconds of lobby inactivity or on demand from the TV or host phone. Click the TV, press Enter, choose Show game on TV on the phone or use a host action to return. Timed games never trigger the screensaver. The default is a [Cosy Cotswolds Christmas Fireplace on YouTube](https://www.youtube.com/watch?v=JPLIFfltJcM). The local Kerala fireplace appears while loading and if playback fails. The TV source menu also accepts a local video for the current tab.
 
 One Node instance holds live rooms in memory. Restarting the server ends all games. Rooms expire after six hours without requests. Refreshing the same browser restores the host or player using local storage. Use a separate browser profile for each player. If someone loses their browser session, return to the lobby, remove their old name and let them join again.
 
 For LAN play, use the Wi-Fi IP address of the host and keep all devices on a network that permits peer connections. Opening localhost on the host automatically prefers its Wi-Fi IPv4 address for the QR. Set SHARE_ORIGIN to a reachable origin including protocol and port to override this on machines with multiple networks or behind a proxy. Use a trusted network, or HTTPS and proxy rate limits for internet access. Keep the host tab open and sound enabled for the audio game.
+
+### Game visibility
+
+Open /admin.html from Admin on the Christmas games page. Sign in with the Secret Santa host password. Turn individual games on or off, then choose Save changes. This applies to everyone using the same server. The games page refreshes within ten seconds and room menus refresh on the next poll. Hiding every game is allowed. Running sessions can finish. New rooms and lobby selections only accept visible games.
+
+The selection is stored in DATA_DIR/game-visibility.json. All games start visible. The separate AI player PIN does not grant access to these settings.
 
 ### Auto play
 
@@ -49,7 +57,7 @@ Bingo calls every four seconds. Missed ONNU! turns draw and pass after 20 second
 
 ### Testing with simulated players
 
-Choose Host on TV, then Admin login in the TV lobby. The server reads ADMIN_PIN or a private admin-pin file under DATA_DIR at startup. If neither is present, login is disabled. Keep leading zeroes. For Docker set the environment variable or mount the file inside /data. Use a stronger secret and HTTPS before internet exposure.
+Choose Admin login on the paired host phone in the lobby. The server reads ADMIN_PIN or a private admin-pin file under DATA_DIR at startup. If neither is present, login is disabled. Keep leading zeroes. For Docker set the environment variable or mount the file inside /data. Use a stronger secret and HTTPS before internet exposure.
 
 Add AI player adds one seat. Fill to minimum adds enough to start. Bots play through the same server actions as phones, with simulated responses for physical activities. Use either the host phone or the TV to judge songs and review answers. Return to the lobby to remove individual bots, clear the AI seats, or sign out. Signing out clears the bots and keeps human players. Access lasts for the current room on the host browser until sign-out or room closure.
 

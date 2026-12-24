@@ -1,3 +1,6 @@
+process.env.DATA_DIR = require("node:fs").mkdtempSync(
+  require("node:path").join(require("node:os").tmpdir(), "merry-decks-"),
+);
 const test = require("node:test"),
   assert = require("node:assert/strict");
 const party = require("./party"),

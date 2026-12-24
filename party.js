@@ -3,6 +3,13 @@ const QR = require("qrcode");
 const bots = require("./bots");
 const games = require("./public/catalog");
 const rooms = new Map();
+const settings = require("./game-settings");
+function checkVisible(id) {
+  check(
+    settings.visible.includes(id),
+    "This game is hidden. Choose another game.",
+  );
+}
 const token = () => randomBytes(18).toString("hex");
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 function mix(values) {
@@ -16,149 +23,7 @@ function mix(values) {
 function check(ok, msg = "That move isn't available.") {
   if (!ok) throw Error(msg);
 }
-const decks = {
-  1: "Manichitrathazhu|Kilukkam|Premam|Minnal Murali|Bangalore Days|Drishyam|Ustad Hotel|Kumbalangi Nights|Meesa Madhavan|Godfather|Pulimurugan|Nadodikkattu|Aavesham|Manjummel Boys|Home|Charlie|Vettam|Punjabi House|Kalyanaraman|Classmates".split(
-    "|",
-  ),
-  2: "Ma|Pa|Ka|Nee|Va|Sa|Tha|Mu|Ra|Na|Po|Aa|Ee|O|La|Che|En|Ve|Ku|Me".split("|"),
-  3: [
-    "Appam|Idiyappam",
-    "Chaya|Kaapi",
-    "Kochi|Kozhikode",
-    "Vallam|Houseboat",
-    "Onam|Vishu",
-    "Banana chips|Sharkara varatti",
-    "Kappa|Chena",
-    "Mammootty|Mohanlal",
-    "Puttu|Upma",
-    "Payasam|Falooda",
-    "Auto|Taxi",
-    "Plum cake|Fruit bread",
-  ],
-  4: [
-    [
-      "Which town is famous for the Nehru Trophy boat race?",
-      "Alappuzha",
-      "Kollam",
-      "Thrissur",
-      "Kannur",
-    ],
-    [
-      "What gives a pink colour to traditional Kerala drinking water?",
-      "Pathimugam",
-      "Elakka",
-      "Inji",
-      "Jeerakam",
-    ],
-    [
-      "Which film features the character George David?",
-      "Premam",
-      "Ustad Hotel",
-      "Charlie",
-      "Bangalore Days",
-    ],
-    [
-      "Which Kerala district is Munnar in?",
-      "Idukki",
-      "Palakkad",
-      "Kottayam",
-      "Wayanad",
-    ],
-    [
-      "Which is the first month of the Malayalam calendar?",
-      "Chingam",
-      "Medam",
-      "Kanni",
-      "Karkidakam",
-    ],
-    [
-      "What is the main ingredient of pazham pori?",
-      "Plantain",
-      "Jackfruit",
-      "Tapioca",
-      "Yam",
-    ],
-    [
-      "Who directed Drishyam in Malayalam?",
-      "Jeethu Joseph",
-      "Priyadarshan",
-      "Lal Jose",
-      "Sathyan Anthikad",
-    ],
-    [
-      "What is Kerala’s state bird?",
-      "Great hornbill",
-      "Peacock",
-      "Kingfisher",
-      "House sparrow",
-    ],
-    [
-      "How many players are on the field for one football team at kickoff with a full squad?",
-      "11",
-      "9",
-      "10",
-      "12",
-    ],
-    [
-      "Which river flows past Aluva?",
-      "Periyar",
-      "Pamba",
-      "Chaliyar",
-      "Kallada",
-    ],
-    [
-      "Which instrument is played with sticks?",
-      "Chenda",
-      "Veena",
-      "Flute",
-      "Violin",
-    ],
-    [
-      "Which city hosts the famous Pooram at Thekkinkadu Maidan?",
-      "Thrissur",
-      "Kochi",
-      "Kozhikode",
-      "Kottayam",
-    ],
-  ],
-  5: [
-    "Aara first dance flooril ethuka?",
-    "Who would eat the plum cake before dinner?",
-    "Aara group chatil eppozhum silent?",
-    "Who would sing all night at karaoke?",
-    "Aara selfie edukkaan marakkaathathu?",
-    "Who could talk their way out of a speeding ticket?",
-    "Who would start a chaya kada abroad?",
-    "Aara cinema dialogue paranju chirippikkuka?",
-    "Who would forget their Secret Santa gift?",
-    "Who would fall asleep during the interval?",
-    "Aara last minute plan cancel cheyyuka?",
-    "Who would make the best Santa?",
-  ],
-  6: [
-    "Santa in an auto",
-    "An elephant drinking chaya",
-    "A dancing coconut",
-    "A boat full of gifts",
-    "A cat making appam",
-    "A snowman in a mundu",
-    "A flying KSRTC bus",
-    "A tiger on a bicycle",
-    "A fish under an umbrella",
-    "A tree wearing sunglasses",
-    "A monkey playing chenda",
-    "A cake on a scooter",
-    "A rooster singing carols",
-    "A houseboat on the moon",
-    "A penguin playing cricket",
-    "A dog driving a jeep",
-    "A banana taking a selfie",
-    "A cow at the cinema",
-    "A reindeer eating puttu",
-    "A mermaid in a sari",
-  ],
-  8: [..."ABCDGHJKLMNPRSTV"],
-};
+const decks = require("./scenarios");
 const cloud = require("./songs.json");
 const songs = [
   "Kilukil Pambaram",
@@ -207,9 +72,32 @@ function songRound(r) {
   u.replay = 0;
   phase(r, "listen");
 }
-function take(r) {
-  if (!r.bag.length) r.bag = mix(decks[r.u.game]);
-  return r.bag.pop();
+function take(r, excluded = []) {
+  const game = r.u.game;
+  const recent = (r.recent[game] ??= []);
+  let bag = r.decks[game];
+  if (!bag?.length) bag = r.decks[game] = mix(decks[game]);
+  // Vary the incident, category pair and letter within a short session.
+  const fresh = (item) => {
+    if (excluded.includes(item) || recent.includes(item)) return false;
+    if (game === 0 || game === 10)
+      return !recent.some(
+        (x) => x.question === item.question || x.where === item.where,
+      );
+    if (game === 8)
+      return !recent.some(
+        (x) =>
+          x.letter === item.letter || x.fields.join() === item.fields.join(),
+      );
+    return true;
+  };
+  let i = bag.findLastIndex(fresh);
+  // Near the end of a deck retain the full cycle, even if a theme recurs.
+  if (i < 0) i = bag.findLastIndex((item) => !excluded.includes(item));
+  const [item] = bag.splice(i, 1);
+  recent.push(item);
+  if (recent.length > 4) recent.shift();
+  return item;
 }
 function phase(r, name, seconds = 0) {
   r.u.phase = name;
@@ -271,6 +159,7 @@ function start(r) {
   phase(r, "play");
   switch (g) {
     case 0:
+      u.story = take(r).text;
       u.police = ids[0];
       r.thief = ids[1];
       ids.forEach(
@@ -285,6 +174,7 @@ function start(r) {
       break;
     case 2:
       u.prompt = take(r);
+      u.situation = u.prompt.length > 3;
       u.singer = null;
       u.missed = [];
       break;
@@ -311,15 +201,16 @@ function start(r) {
       phase(r, "vote", 20);
       break;
     case 6:
-      r.chains = mix(decks[6])
-        .slice(0, n)
-        .map((x) => [x]);
+      const chosen = [];
+      for (let i = 0; i < n; i++) chosen.push(take(r, chosen));
+      r.chains = chosen.map((x) => [x]);
       priv.forEach((p, i) => (p.task = r.chains[i][0]));
       u.step = 1;
       u.steps = n >= 5 ? 4 : 2;
       phase(r, "draw");
       break;
     case 7:
+      u.bonus = take(r);
       r.pile = deck();
       u.top = r.pile.pop();
       u.turn = (u.round - 1) % n;
@@ -330,18 +221,24 @@ function start(r) {
       u.counts = priv.map((p) => p.hand.length);
       break;
     case 8:
-      u.prompt = take(r);
+      const { letter, fields } = take(r);
+      u.prompt = letter;
+      u.fields = fields;
       phase(r, "words", 60);
       break;
     case 9:
+      u.bonus = take(r);
+      u.bonusCells = [...new Set(u.bonus.targets.flatMap((j) => lines[j]))];
       u.called = [];
       r.pile = mix(range(25).map((i) => i + 1));
       priv.forEach((p) => {
         p.board = mix(r.pile);
         p.lines = 0;
+        p.targets = 0;
       });
       break;
     case 10:
+      u.story = take(r).text;
       ids.forEach(
         (id, i) =>
           (priv[id].secret =
@@ -538,7 +435,10 @@ function act(r, id, op, v) {
       return reset(r);
     }
     if (op === "lobby") return reset(r);
-    if (op === "game" && s === "lobby") return reset(r, v);
+    if (op === "game" && s === "lobby") {
+      checkVisible(v);
+      return reset(r, v);
+    }
     if (op === "remove" && s === "lobby" && target) {
       check(!ps[v].bot || r.admin);
       ps.splice(v, 1);
@@ -547,6 +447,7 @@ function act(r, id, op, v) {
     }
     if (op === "start" && ["lobby", "result"].includes(s)) {
       if (s === "lobby" || r.played >= 5) {
+        checkVisible(g);
         check(n >= games[g][1], "Wait for more players.");
         r.played = 0;
         return phase(r, "rules");
@@ -554,6 +455,7 @@ function act(r, id, op, v) {
       return start(r);
     }
     if (op === "begin" && s === "rules") {
+      checkVisible(g);
       return start(r);
     }
     if (op === "reset" && s === "lobby") {
@@ -678,12 +580,23 @@ function act(r, id, op, v) {
       u.stage++;
       const winners = [];
       r.private.forEach((p, i) => {
-        p.lines = lines.filter((line) =>
+        const complete = lines.map((line) =>
           line.every((k) => u.called.includes(p.board[k])),
-        ).length;
+        );
+        p.lines = complete.filter(Boolean).length;
+        p.targets = u.bonus.targets.filter((j) => complete[j]).length;
         if (p.lines >= 5) winners.push(i);
       });
-      if (winners.length) finish(r, "BINGO! Five lines complete.", winners, 5);
+      if (winners.length) {
+        const details = [];
+        r.private.forEach((p, i) => {
+          if (p.targets === 3) {
+            ps[i].score += 2;
+            details.push(ps[i].name + " · All three bonus lines +2");
+          }
+        });
+        finish(r, "BINGO! Five lines complete.", winners, 5, details);
+      }
       return;
     }
     throw Error("That control is unavailable.");
@@ -727,7 +640,19 @@ function act(r, id, op, v) {
     u.counts[id] = hand.length;
     u.turn = (id + 1) % n;
     u.stage++;
-    if (!hand.length) finish(r, ps[id].name + " cleared their hand!", [id], 5);
+    if (!hand.length) {
+      const [color, num] = u.top.split(" ");
+      const extra =
+        color === u.bonus.color || u.bonus.digits.includes(Number(num));
+      finish(
+        r,
+        ps[id].name +
+          " cleared their hand!" +
+          (extra ? " Bonus finish +2" : ""),
+        [id],
+        extra ? 7 : 5,
+      );
+    }
     return;
   }
   check(op === "answer" && !u.done.includes(id));
@@ -884,8 +809,19 @@ function origin(req) {
 }
 async function party(req, b, authorizeHost) {
   const { op, code, key, value, stage, version } = b;
-  if (op === "create") {
-    authorizeHost?.();
+  if (op === "create" || op === "display") {
+    const display = op === "display";
+    if (!display) authorizeHost?.();
+    else {
+      const pending = [...rooms.values()].filter((room) => room.pending);
+      check(
+        pending.length < 60 &&
+          pending.filter((room) => room.pending === req.socket?.remoteAddress)
+            .length < 10,
+        "Too many waiting TVs. Reuse an open room.",
+      );
+    }
+    checkVisible(value);
     check(
       Number.isInteger(value) && games[value] && rooms.size < 250,
       "Cannot open room.",
@@ -896,12 +832,18 @@ async function party(req, b, authorizeHost) {
     const r = {
       code,
       host: token(),
+      display,
+      pending: display ? req.socket?.remoteAddress : null,
+      created: Date.now(),
+      screen: 0,
       tokens: [],
       version: 1,
       auto: true,
       played: 0,
       round: 0,
       bag: [],
+      decks: {},
+      recent: {},
       u: { game: value, players: [], stage: 0 },
       last: Date.now(),
     };
@@ -911,7 +853,12 @@ async function party(req, b, authorizeHost) {
   }
   const r = rooms.get(code);
   check(r, "Room not found or closed.");
-  if (op === "join") {
+  if (op === "join" || op === "hostJoin") {
+    if (op === "hostJoin") {
+      check(typeof authorizeHost === "function");
+      authorizeHost();
+      check(!r.controller, "A host is already connected. Join as a player.");
+    }
     const u = r.u;
     check(u.phase === "lobby", "Wait for the host to return to the lobby.");
     check(u.players.length < games[u.game][4], "Room is full.");
@@ -927,6 +874,11 @@ async function party(req, b, authorizeHost) {
     );
     const key = token();
     r.tokens.push(key);
+    if (op === "hostJoin") {
+      r.controller = key;
+      r.pending = null;
+      r.screen++;
+    }
     u.players.push({ name: value.trim(), score: 0 });
     r.private.push({});
     r.version++;
@@ -934,7 +886,12 @@ async function party(req, b, authorizeHost) {
   }
   const host = r.host === key,
     id = host ? -1 : r.tokens.indexOf(key);
-  if (host) authorizeHost?.();
+  if (host && !r.display) authorizeHost?.();
+  if (host && r.display)
+    check(
+      ["poll", "qr", "playing", "unavailable", "playlist", "wake"].includes(op),
+      "Use the host phone for this action.",
+    );
   check(host || id >= 0, "You have left this room.");
   r.last = Date.now();
   if (op === "qr") {
@@ -951,14 +908,26 @@ async function party(req, b, authorizeHost) {
   const remote = r.controller === key;
   if (
     !host &&
-    (op === "control" || (remote && (hostActions.has(op) || op === "login")))
+    (op === "control" ||
+      (remote &&
+        (hostActions.has(op) || ["login", "wake", "saver"].includes(op))))
   ) {
     check(typeof authorizeHost === "function", "Host login required.");
     authorizeHost();
   }
-  if (op === "control") {
+  if (op === "wake" || op === "saver") {
+    check(
+      remote || (host && op === "wake"),
+      "Only the host can control the screen.",
+    );
+    check(op === "wake" || r.u.phase === "lobby", "Return to the lobby first.");
+    r.screen++;
+    r.saver = op === "saver";
+    r.version++;
+  } else if (op === "control") {
     check(!host && r.u.phase === "lobby");
     r.controller = key;
+    r.pending = null;
     r.version++;
   } else if (op === "release") {
     check(host || remote);
@@ -981,15 +950,29 @@ async function party(req, b, authorizeHost) {
     if (r.controller && !r.tokens.includes(r.controller)) r.controller = null;
     r.version++;
   }
+  if (
+    (remote || op === "control" || host) &&
+    !["poll", "wake", "saver"].includes(op)
+  ) {
+    r.saver = false;
+    r.screen++;
+  }
   if (r.admin) bots.tick(r, act);
   armClock(r);
+  if (r.visible !== settings.visible) {
+    r.visible = settings.visible;
+    r.version++;
+  }
   if (op === "poll" && version === r.version) return { same: true };
   const { sound, done, ...u } = r.u;
   return {
     ...u,
     id,
     admin: host || r.controller === key ? !!r.admin : undefined,
-    controlling: host || r.controller === key,
+    controlling: (host && !r.display) || r.controller === key,
+    displayOnly: host && r.display,
+    screen: r.screen,
+    saver: !!r.saver,
     controller: r.tokens.indexOf(r.controller),
     auto: r.auto,
     played: r.played,
@@ -1001,11 +984,17 @@ async function party(req, b, authorizeHost) {
     sound: host ? sound : undefined,
     offline: !!r.offline,
     cloudCount: cloud.length,
+    visible: r.visible,
+    scenarioCount: decks[u.game]?.length,
     localCount: r.tracks?.length || 0,
   };
 }
 setInterval(() => {
   for (const [code, r] of rooms)
-    if (Date.now() - r.last > 6 * 3600000) rooms.delete(code);
+    if (
+      (r.pending && Date.now() - r.created > 30 * 60000) ||
+      Date.now() - r.last > 6 * 3600000
+    )
+      rooms.delete(code);
 }, 60000).unref();
 module.exports = party;

@@ -56,10 +56,11 @@ function joinForm() {
   root.innerHTML =
     '<div class="panel joinBox">' +
     ornament("mobile") +
-    '<h1>Join game night</h1><form id="join"><input aria-label="Room code" name="code" placeholder="6-digit room code" inputmode="numeric" pattern="[0-9]{6}" required maxlength="6"><input aria-label="Your name" name="nickname" placeholder="Your name" maxlength="22" required><button class="go">Join room</button></form></div>';
+    '<h1>Join game night</h1><form id="join"><input aria-label="Room code" name="code" placeholder="6-digit room code" inputmode="numeric" pattern="[0-9]{6}" required maxlength="6"><input aria-label="Your name" name="nickname" placeholder="Your name" maxlength="22" required><button type="submit" class="go">Join room</button><button type="submit" id="hostJoin">Join as host</button><p>Hosts sign in here with the Secret Santa password.</p></form></div>';
   $("#join").elements.code.value = code || "";
 }
 function errorPage(message) {
+  tvScreen.stop();
   stopped = true;
   root.innerHTML =
     '<div class="panel"><h2>' +
@@ -68,15 +69,16 @@ function errorPage(message) {
 }
 async function init() {
   try {
-    if ((tv || args.has("host")) && !(await hostLogin())) {
-      location.replace("/games.html");
-      return;
-    }
     if (args.has("host")) {
       tv = true;
       const game = Number(args.get("host"));
       history.replaceState(null, "", "/room.html");
-      save(await request("create", game));
+      save(
+        await request(
+          (await hostSession("status")) ? "create" : "display",
+          game,
+        ),
+      );
     } else key = localStorage.getItem(storeKey());
     if (!key) {
       if (tv) return errorPage("Open this room on the original TV.");
@@ -103,7 +105,7 @@ async function send(op, value) {
   try {
     const next = await request(op, value);
     if (op === "login") $("#admin").close();
-    if (op === "join") {
+    if (op === "join" || op === "hostJoin") {
       save(next);
       root.innerHTML = "Joining…";
       return;
@@ -124,6 +126,7 @@ async function send(op, value) {
       next.end === state.end &&
       next.replay === state.replay;
     state = next;
+    tvScreen.update(next);
     musicDeck.update(next);
     offset = next.now - Date.now();
     if (updateOnly) {
@@ -238,13 +241,13 @@ function pairing() {
       "<b>" +
       name(s.controller) +
       " controls the TV</b>" +
-      btn("Disconnect", "release") +
+      (s.controlling ? btn("Disconnect", "release") : "") +
       "</div>"
     );
   return (
     '<div class="pair">' +
     ornament("mobile") +
-    "<span>Join on your phone, then tap <b>Host from this phone</b>.</span></div>"
+    "<span>Scan the QR and choose <b>Join as host</b> on your phone.</span></div>"
   );
 }
 function musicSettings() {
@@ -274,7 +277,8 @@ function musicSettings() {
 function lobby() {
   const { players, game } = state,
     [title, min, type, rules, max] = games[game];
-  const ready = players.length >= min;
+  const available = state.visible.includes(game);
+  const ready = available && players.length >= min;
   const paired = tv && state.controller >= 0;
   const list =
     '<div class="panel"><h2>' +
@@ -283,8 +287,17 @@ function lobby() {
     '<div class="roster">' +
     roster(true) +
     "</div>" +
-    hint(ready ? "Ready to play" : min - players.length + " more needed") +
+    hint(
+      !available
+        ? "This game is hidden. The host can choose another game."
+        : ready
+          ? "Ready to play"
+          : min - players.length + " more needed",
+    ) +
     pairing() +
+    (!tv && state.controlling
+      ? btn("Show game on TV", "wake") + btn("Screensaver", "saver")
+      : "") +
     (state.controlling
       ? (paired
           ? '<details id="tvControls"><summary>TV controls</summary>'
@@ -303,17 +316,21 @@ function lobby() {
         ) +
         adminControls() +
         '<p><select aria-label="Choose game" id="switch">' +
+        (!available
+          ? '<option disabled selected value="">Choose a visible game</option>'
+          : "") +
         games
-          .map(
-            ([name, , , , limit], i) =>
-              '<option value="' +
-              i +
-              '" ' +
-              (game === i ? "selected " : "") +
-              (players.length > limit ? "disabled" : "") +
-              ">" +
-              esc(name) +
-              "</option>",
+          .map(([name, , , , limit], i) =>
+            !state.visible.includes(i)
+              ? ""
+              : '<option value="' +
+                i +
+                '" ' +
+                (game === i ? "selected " : "") +
+                (players.length > limit ? "disabled" : "") +
+                ">" +
+                esc(name) +
+                "</option>",
           )
           .join("") +
         "</select></p>" +
@@ -453,10 +470,11 @@ function card(x, i) {
     "</small></button>"
   );
 }
-const fields = ["Name", "Place", "Animal", "Thing"];
+
 function play() {
   const s = state,
     { me, id, game: g, phase: f, sent } = s;
+  const fields = s.fields;
   const wait = hint("Locked in. Watch the TV.");
   const next = s.controlling ? btn("Finish now", "next") : "";
   const meter = '<p id="progress">' + progress() + "</p>";
@@ -491,9 +509,13 @@ function play() {
       );
     case 2:
       return (
-        hero(s.prompt) +
+        (s.situation ? "<h2>" + esc(s.prompt) + "</h2>" : hero(s.prompt)) +
         (s.singer == null
-          ? hint("Sing two lines starting with this sound.") +
+          ? hint(
+              s.situation
+                ? "Sing two lines from a song that fits."
+                : "Sing two lines starting with this sound.",
+            ) +
             (tv
               ? ""
               : s.missed.includes(id)
@@ -582,6 +604,13 @@ function play() {
         "<h2>" +
         name(s.turn) +
         " to play</h2>" +
+        hint(
+          "Finish on " +
+            s.bonus.color +
+            " or a " +
+            s.bonus.digits.join(" or ") +
+            " for +2 points.",
+        ) +
         card(s.top) +
         hint(s.event || "Match the colour or number.") +
         (tv
@@ -604,7 +633,7 @@ function play() {
         return (
           hero(s.prompt) +
           hint(
-            "Name · Place · Animal · Thing. Host taps answers to reject or restore.",
+            fields.join(" · ") + ". Host taps answers to reject or restore.",
           ) +
           s.sheet
             .map(
@@ -649,15 +678,18 @@ function play() {
     case 9:
       return (
         hero(s.called.at(-1) || "BINGO!") +
+        hint("Bonus +2 · " + s.bonus.label) +
         (tv
-          ? go("Call number", "call") + hint(s.called.join(" · "))
-          : hint(me.lines + " / 5 lines") +
+          ? (s.controlling ? go("Call number", "call") : "") +
+            hint(s.called.join(" · "))
+          : hint(me.lines + " / 5 lines · " + me.targets + " / 3 bonus lines") +
             '<div class="board">' +
             me.board
               .map(
-                (x) =>
+                (x, i) =>
                   '<b class="' +
                   (s.called.includes(x) ? "mark" : "") +
+                  (s.bonusCells.includes(i) ? " targetCell" : "") +
                   '">' +
                   x +
                   "</b>",
@@ -726,6 +758,7 @@ function render() {
       : s.phase === "result"
         ? result()
         : '<div class="panel">' +
+          (s.story ? '<div class="story">' + esc(s.story) + "</div>" : "") +
           play() +
           "</div>" +
           (s.controlling
@@ -832,13 +865,19 @@ $("#login").onsubmit = (e) => {
 };
 $("#cancel").onclick = () => $("#admin").close();
 $("#admin").onclose = () => $("#login").reset();
-root.onsubmit = (e) => {
+root.onsubmit = async (e) => {
   e.preventDefault();
   const form = e.target,
     values = Array.from(form.querySelectorAll("input"), (x) => x.value.trim());
   if (form.id === "join") {
     code = values[0];
-    send("join", values[1]);
+    const hosting = e.submitter?.id === "hostJoin";
+    try {
+      if (hosting && !(await hostLogin())) return;
+      await send(hosting ? "hostJoin" : "join", values[1]);
+    } catch (err) {
+      notice(err.message);
+    }
     return;
   }
   send("answer", form.id === "guess" ? values[0] : values);
