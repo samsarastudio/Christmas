@@ -837,6 +837,51 @@ body:has(#deck:not([hidden])) #room .choice {
   pointer-events: none;
   border: none;
 }
+#saverTools {
+  position: absolute;
+  bottom: 7%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #092f2af5;
+  color: #fff8db;
+  border: 1px solid #ffe7a880;
+  border-radius: 26px;
+  box-shadow: 0 6px 24px #0009;
+  padding: 16px 20px;
+  text-align: center;
+  width: max-content;
+  max-width: 92%;
+}
+.saverActions {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+#saverTools button {
+  font-size: clamp(18px, 1.65vw, 32px);
+  padding: 14px 26px;
+  border-radius: 18px;
+  border: 2px solid #ffe4a1;
+  color: white;
+}
+#saverTools #saverFull {
+  background: #ffe4a1;
+  color: #10392e;
+}
+#saverTools button:focus,
+#saverTools button:hover {
+  outline: 4px solid white;
+  outline-offset: 4px;
+}
+#saverHelp:not(:empty) {
+  max-width: 44ch;
+  margin: 16px auto 0;
+  font-size: clamp(16px, 1.3vw, 25px);
+}
+#saverTools:not([hidden]) + .wakeLabel {
+  display: none;
+}
 .wakeLabel {
   position: absolute;
   bottom: 6%;

@@ -128,8 +128,27 @@ test("TV without credentials, phone host QR, screensaver, full screen and wake",
   assert.equal((await post({ op: "control", key: guestKey })).status(), 400);
   await phone.reload();
   await phone.waitForSelector("[data-op=start]:enabled");
+  await tv.click("#fullscreen");
+  await tv.waitForFunction(() => !document.fullscreenElement);
   await phone.click("[data-op=saver]");
   await checkCoverage();
+  await tv.waitForSelector("#saverFull");
+  assert.equal(await tv.evaluate(() => document.activeElement.id), "saverFull");
+  await tv.evaluate(() => {
+    document.documentElement.requestFullscreen = () =>
+      Promise.reject(new Error("TV denied fullscreen"));
+  });
+  await tv.click("#saverFull");
+  await tv.waitForSelector("#saverHelp:not(:empty)");
+  assert(await tv.isVisible("#saver"));
+  await tv.evaluate(() => delete document.documentElement.requestFullscreen);
+  await tv.keyboard.press("ArrowRight");
+  assert.equal(await tv.evaluate(() => document.activeElement.id), "saverWake");
+  await tv.keyboard.press("ArrowLeft");
+  await tv.keyboard.press("Enter");
+  await tv.waitForFunction(() => !!document.fullscreenElement);
+  await checkCoverage();
+  assert(await tv.isHidden("#saverTools"));
   await tv.mouse.click(480, 280);
   await tv.waitForSelector("#saver", { state: "hidden" });
   await phone.click("[data-op=saver]");

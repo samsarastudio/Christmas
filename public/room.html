@@ -31,9 +31,34 @@
         ><a class="games-link" href="/games.html">All games</a>
       </div>
     </header>
-    <div id="saver" role="button" aria-label="Show game" tabindex="0" hidden>
+    <div
+      id="saver"
+      role="group"
+      aria-label="TV screensaver"
+      tabindex="-1"
+      hidden
+    >
       <div class="youtube" hidden></div>
       <video hidden muted playsinline loop preload="none"></video>
+      <div id="saverTools" hidden>
+        <div class="saverActions">
+          <button id="saverFull" type="button">
+            <svg
+              viewBox="0 0 24 24"
+              width="25"
+              height="25"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.3"
+              aria-hidden="true"
+            >
+              <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></svg
+            >Full screen
+          </button>
+          <button id="saverWake" type="button">Show game</button>
+        </div>
+        <div role="status" id="saverHelp"></div>
+      </div>
       <div class="wakeLabel">Click to show game</div>
     </div>
     <div id="deck" hidden>

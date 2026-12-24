@@ -1,6 +1,10 @@
 const tvScreen = (() => {
   const saver = document.querySelector("#saver"),
     full = document.querySelector("#fullscreen"),
+    tools = saver.querySelector("#saverTools"),
+    enter = saver.querySelector("#saverFull"),
+    resume = saver.querySelector("#saverWake"),
+    help = saver.querySelector("#saverHelp"),
     show = document.querySelector("#showSaver"),
     source = document.querySelector("#saverSource"),
     file = document.querySelector("#localVideo"),
@@ -103,7 +107,7 @@ const tvScreen = (() => {
     clearTimeout(idle);
     document.documentElement.classList.add("showingSaver");
     saver.hidden = false;
-    saver.focus({ preventScroll: true });
+    syncFull();
     if (source.value === "youtube") youtube();
     if (source.value === "local" && localUrl) {
       local.hidden = false;
@@ -153,35 +157,98 @@ const tvScreen = (() => {
     previous = { screen: s.screen, players: s.players.length };
   }
   const isFull = () =>
-    document.fullscreenElement || document.webkitFullscreenElement;
-  async function toggleFull() {
-    try {
-      const root = document.documentElement;
-      if (isFull())
-        await (document.exitFullscreen || document.webkitExitFullscreen).call(
-          document,
-        );
-      else
-        await (root.requestFullscreen || root.webkitRequestFullscreen).call(
-          root,
-        );
-    } catch {
-      notice("Full screen unavailable. Try the TV browser menu.");
+    !!(
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.webkitCurrentFullScreenElement ||
+      document.webkitIsFullScreen ||
+      document.mozFullScreenElement ||
+      document.msFullscreenElement
+    );
+  const menuHint =
+    "This TV browser didn’t switch to full screen. Open its menu and look for Full screen or Hide toolbar.";
+  let verify;
+  function syncFull() {
+    const active = isFull();
+    full.textContent = active ? "Exit full screen" : "Full screen";
+    tools.hidden = active;
+    help.textContent = "";
+    if (!saver.hidden) (active ? saver : enter).focus({ preventScroll: true });
+  }
+  function failed() {
+    if (isFull()) return;
+    if (saver.hidden) notice(menuHint);
+    else {
+      tools.hidden = false;
+      help.textContent = menuHint;
     }
   }
-  full.onclick = toggleFull;
-  function syncFull() {
-    full.textContent = isFull() ? "Exit full screen" : "Full screen";
+  async function toggleFull() {
+    const root = document.documentElement;
+    clearTimeout(verify);
+    try {
+      if (isFull()) {
+        const exit =
+          document.exitFullscreen ||
+          document.webkitExitFullscreen ||
+          document.webkitCancelFullScreen ||
+          document.mozCancelFullScreen ||
+          document.msExitFullscreen;
+        await exit.call(document);
+      } else {
+        const legacy =
+          root.webkitRequestFullscreen ||
+          root.webkitRequestFullScreen ||
+          root.mozRequestFullScreen ||
+          root.msRequestFullscreen;
+        let result;
+        if (root.requestFullscreen) {
+          try {
+            result = root.requestFullscreen({ navigationUI: "hide" });
+          } catch {
+            result = root.requestFullscreen();
+          }
+        } else result = legacy.call(root);
+        await result;
+        // Some TV browsers return void even when they ignore the request.
+        if (!isFull()) verify = setTimeout(failed, 1500);
+      }
+      syncFull();
+    } catch {
+      failed();
+    }
   }
-  document.addEventListener("fullscreenchange", syncFull);
-  document.addEventListener("webkitfullscreenchange", syncFull);
+  for (const event of [
+    "fullscreenchange",
+    "webkitfullscreenchange",
+    "mozfullscreenchange",
+    "MSFullscreenChange",
+  ])
+    document.addEventListener(event, syncFull);
+  full.onclick = toggleFull;
+  enter.onclick = toggleFull;
+  resume.onclick = wake;
+  tools.onclick = (e) => e.stopPropagation();
   function showFromTV() {
-    if (!isFull()) toggleFull();
     sleep();
+    if (!isFull()) toggleFull();
   }
   show.onclick = showFromTV;
   saver.onclick = wake;
   document.addEventListener("keydown", (e) => {
+    if (!saver.hidden && !tools.hidden) {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+        e.preventDefault();
+        (document.activeElement === enter ? resume : enter).focus();
+        return;
+      }
+      if (["Enter", " ", "Select", "OK"].includes(e.key) || e.keyCode === 13) {
+        e.preventDefault();
+        if (!e.repeat)
+          (document.activeElement === resume ? resume : enter).click();
+        return;
+      }
+    }
     if (!saver.hidden && ["Enter", " ", "Escape"].includes(e.key)) {
       e.preventDefault();
       wake();
